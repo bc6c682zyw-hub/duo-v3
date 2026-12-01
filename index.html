@@ -3,43 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#6558d9">
+  <meta name="theme-color" content="#006c35">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="EasyQuizy V3">
-  <meta name="description" content="Offline-friendly language learning cards for Egyptian Arabic, MSA, Russian and English.">
+  <meta name="apple-mobile-web-app-title" content="Duo V3">
+  <meta name="description" content="Offline language learning for the whole family.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-180.png">
   <link rel="stylesheet" href="./styles.css">
-  <title>Arabic EasyQuizy · версия 3</title>
+  <link rel="stylesheet" href="./v3-overrides.css">
+  <title>Duo V3 · языки для всей семьи</title>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div>
-        <div class="brand">EasyQuizy <span>3</span></div>
-        <div class="tagline">Языки для всей семьи</div>
+        <div class="brand">Duo <span>V3</span></div>
+        <div class="tagline" id="brandTagline">Языки для всей семьи</div>
       </div>
       <div class="header-tools">
+        <div class="ui-language-picker" id="uiLanguagePicker" aria-label="Язык приложения">
+          <button type="button" data-ui-language="ru" aria-label="Русский интерфейс" title="Русский">🇷🇺</button>
+          <button type="button" data-ui-language="en" aria-label="English interface" title="English">🇬🇧</button>
+          <button type="button" data-ui-language="tg" aria-label="Тоҷикӣ" title="Тоҷикӣ">🇹🇯</button>
+          <button type="button" data-ui-language="uz" aria-label="O‘zbekcha" title="O‘zbekcha">🇺🇿</button>
+          <button type="button" data-ui-language="arz" aria-label="العربية المصرية" title="العربية المصرية">🇪🇬</button>
+          <button type="button" data-ui-language="arb" aria-label="العربية الفصحى" title="العربية الفصحى">🇸🇦</button>
+        </div>
+        <button class="icon-button theme-button" id="themeToggle" type="button" aria-label="Переключить светлую и тёмную тему" title="Тема">☾</button>
         <span class="offline-pill" id="connectionState"><i></i> офлайн</span>
         <button class="icon-button" id="audioRepeat" aria-label="Повторить произношение" title="Повторить произношение">🔊</button>
       </div>
     </header>
 
     <section class="pair-panel" aria-label="Языковая пара и карточка">
-      <div class="panel-heading"><span>Я изучаю</span><span class="panel-caption">Настройка действует во всех разделах</span></div>
+      <div class="panel-heading"><span data-i18n="Я изучаю">Я изучаю</span><span class="panel-caption" data-i18n="Настройка действует во всех разделах">Настройка действует во всех разделах</span></div>
       <div class="pair-selects">
-        <label><span>Слушаю / вижу</span><select id="sourceLanguage"></select></label>
+        <label><span data-i18n="Слушаю / вижу">Слушаю / вижу</span><select id="sourceLanguage"></select></label>
         <span class="pair-arrow">→</span>
-        <label><span>Выбираю ответ</span><select id="targetLanguage"></select></label>
+        <label><span data-i18n="Выбираю ответ">Выбираю ответ</span><select id="targetLanguage"></select></label>
       </div>
       <div class="display-row">
-        <label class="display-select"><span>Ответы на карточках</span><select id="answerStyle">
+        <label class="display-select"><span data-i18n="Ответы на карточках">Ответы на карточках</span><select id="answerStyle">
           <option value="translation">Перевод</option>
           <option value="picture">Картинки</option>
           <option value="both">Перевод + картинка</option>
         </select></label>
-        <label class="rate-control"><span>Скорость речи <b id="rateLabel">0,82×</b></span><input id="speechRate" type="range" min="0.65" max="1.05" step="0.05" value="0.82"></label>
+        <label class="rate-control"><span><span data-i18n="Скорость речи">Скорость речи</span> <b id="rateLabel">0,72×</b></span><input id="speechRate" type="range" min="0.55" max="1.0" step="0.05" value="0.72"></label>
       </div>
       <div class="pair-note" id="pairNote"></div>
     </section>
@@ -48,14 +58,23 @@
   </div>
 
   <nav class="bottom-nav" id="bottomNav" aria-label="Разделы приложения">
-    <button data-page="home"><span>⌂</span><small>Главная</small></button>
-    <button data-page="quizSetup"><span>✦</span><small>Quiz</small></button>
-    <button data-page="dictSetup"><span>▣</span><small>100 слов</small></button>
-    <button data-page="matchSetup"><span>⇄</span><small>Matching</small></button>
-    <button data-page="more"><span>•••</span><small>Ещё</small></button>
+    <button data-page="home"><span>⌂</span><small data-i18n="Главная">Главная</small></button>
+    <button data-page="quizSetup"><span>✦</span><small data-i18n="Quiz">Quiz</small></button>
+    <button data-page="dictSetup"><span>▣</span><small data-i18n="100 слов">100 слов</small></button>
+    <button data-page="matchSetup"><span>⇄</span><small data-i18n="Matching 5×5">Matching</small></button>
+    <button data-page="more"><span>•••</span><small data-i18n="Ещё">Ещё</small></button>
   </nav>
   <div class="toast" id="toast" role="status"></div>
+  <div class="welcome-overlay hide" id="welcomeOverlay" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <form class="welcome-card" id="welcomeForm">
+      <h2 id="welcomeTitle">Как вас зовут?</h2>
+      <p id="welcomeText">Имя сохраняется только в этом браузере на этом устройстве.</p>
+      <input id="userNameInput" maxlength="32" autocomplete="given-name" required>
+      <button class="btn full" id="welcomeSubmit" type="submit">Сохранить</button>
+    </form>
+  </div>
 
+  <script src="./locales.js"></script>
   <script src="./data.js"></script>
   <script src="./app.js"></script>
 </body>
