@@ -1,479 +1,792 @@
-/* Duo V3: one language pair powers every activity. */
+/* Duo V4 — offline-first family language practice. All study content comes from local packs. */
 (() => {
   'use strict';
 
-  const DATA = window.APP_DATA || [];
-  const STORAGE = 'duoV3_local_v1';
-  const OLD_KEYS = ['arabicEasyQuizy_v5','arabicEasyQuizy_v4','arabicEasyQuizy_v3'];
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const STORAGE = 'duoV4_local_v1';
   const LANGS = {
-    arz: {name:'Египетский арабский', short:'Египетский', voice:'ar-EG'},
-    arb: {name:'Арабский фусха', short:'Фусха', voice:'ar-SA'},
-    ru: {name:'Русский', short:'Русский', voice:'ru-RU'},
-    en: {name:'English', short:'English', voice:'en-GB'},
-    tg: {name:'Таджикский', short:'Таджикский', voice:'tg-TJ'},
-    uz: {name:'Узбекский', short:'Узбекский', voice:'uz-UZ'}
+    arz:{voice:'ar-EG',flag:'🇪🇬'}, arb:{voice:'ar-SA',flag:'🇸🇦'},
+    ru:{voice:'ru-RU',flag:'🇷🇺'}, en:{voice:'en-GB',flag:'🇬🇧'},
+    tg:{voice:'tg-TJ',flag:'🇹🇯'}, uz:{voice:'uz-UZ',flag:'🇺🇿'}
   };
   const LANGUAGE_ORDER = ['arz','arb','ru','en','tg','uz'];
-  const UI_LOCALES = window.APP_LOCALES || {};
-  const UI_NAMES = window.APP_LANGUAGE_NAMES || {};
-
-  /* These are explicitly mapped Modern Standard Arabic equivalents, not automatic transliterations. */
-  const MSA = {
-    0:'أَنَا',1:'أَنْتَ',2:'أَنْتِ',3:'هُوَ',4:'هِيَ',5:'نَحْنُ',6:'أَنْتُمْ',7:'هُمْ',8:'هَذَا',9:'هَذِهِ',10:'هَؤُلَاءِ',
-    11:'كُلّ',12:'كُلُّنَا',13:'كُلُّهُ',14:'كُلُّهَا',15:'شَخْص',16:'لَا أَحَد',17:'شَيْء',18:'لَا شَيْءَ',19:'وَاحِد',20:'وَاحِدَة',
-    21:'أَرْغَبُ',22:'نَفْسَكَ',23:'نَفْسَكِ',24:'وَحْدِي',25:'مَاذَا',26:'مَنْ',27:'أَيْنَ',28:'مَتَى',29:'لِمَاذَا',30:'كَيْفَ',
-    31:'كَمْ',32:'أَيُّ',33:'وَ',34:'أَوْ',35:'فَقَطْ',36:'لِأَنَّ',37:'إِنْ',38:'عِنْدَمَا',39:'بَعْدَ أَنْ',40:'قَبْلَ أَنْ',
-    41:'أَيْضًا',42:'هَكَذَا',43:'مِثْلَ',44:'يَعْنِي',45:'رُبَّمَا',46:'بِالتَّأْكِيد',47:'بِالطَّبْعِ',48:'تَقْرِيبًا',49:'مَثَلًا',
-    50:'الآنَ',51:'الْيَوْمَ',52:'غَدًا',53:'أَمْسِ',54:'الصَّبَاح',55:'الظُّهْر',56:'الْعَصْر',57:'الْمَغْرِب',58:'فِي اللَّيْل',
-    59:'مُبَكِّرًا',60:'مُتَأَخِّر',61:'قَلِيلًا',62:'دَقِيقَة',63:'سَاعَة',64:'يَوْم',65:'أُسْبُوع',66:'شَهْر',67:'سَنَة',
-    68:'النَّهَار',69:'اللَّيْل',70:'أَوَّلًا',71:'بَعْدَ ذَلِكَ',72:'قَبْل',73:'بَعْد',74:'لَا يَزَال',75:'مَامَا',76:'بَابَا',
-    77:'أُمِّي',78:'أَبِي',79:'أَخِي',80:'أُخْتِي',81:'زَوْجِي',82:'زَوْجَتِي',83:'خَطِيبِي',84:'خَطِيبَتِي',85:'حَبِيبِي',
-    86:'حَبِيبَتِي',87:'بِنْت',88:'وَلَد',89:'طِفْل',90:'عَائِلَة',91:'أَهْل',92:'أَقَارِب',93:'صَدِيق',94:'صَدِيقَة',
-    95:'نَاس',96:'رَجُل',97:'امْرَأَة',98:'شَيْخ',99:'طَبِيب'
-  };
-  const MSA_PRON = {
-    0:'anā',1:'anta',2:'anti',3:'huwa',4:'hiya',5:'naḥnu',6:'antum',7:'hum',8:'hādhā',9:'hādhihi',10:'hā’ulā’i',
-    11:'kull',12:'kullunā',13:'kulluhu',14:'kulluhā',15:'shakhṣ',16:'lā aḥad',17:'shay’',18:'lā shay’a',19:'wāḥid',20:'wāḥida',
-    21:'arghabu',22:'nafsaka',23:'nafsaki',24:'waḥdī',25:'mādhā',26:'man',27:'ayna',28:'matā',29:'limādhā',30:'kayfa',
-    31:'kam',32:'ayy',33:'wa',34:'aw',35:'faqaṭ',36:'li’anna',37:'in',38:'ʿindamā',39:'baʿda an',40:'qabla an',
-    41:'ayḍan',42:'hakadhā',43:'mithla',44:'yaʿnī',45:'rubbamā',46:'bit-ta’kīd',47:'bit-tabʿ',48:'taqrīban',49:'mathalan',
-    50:'al-ān',51:'al-yawm',52:'ghadan',53:'ams',54:'aṣ-ṣabāḥ',55:'aẓ-ẓuhr',56:'al-ʿaṣr',57:'al-maghrib',58:'fi-l-layl',
-    59:'mubakkiran',60:'muta’akhkhir',61:'qalīlan',62:'daqīqa',63:'sāʿa',64:'yawm',65:'usbūʿ',66:'shahr',67:'sana',
-    68:'an-nahār',69:'al-layl',70:'awwal-an',71:'baʿda dhālik',72:'qabl',73:'baʿd',74:'lā yazāl',75:'māmā',76:'bābā',
-    77:'ummī',78:'abī',79:'akhī',80:'ukhtī',81:'zawjī',82:'zawjatī',83:'khaṭībī',84:'khaṭībatī',85:'ḥabībī',
-    86:'ḥabībatī',87:'bint',88:'walad',89:'ṭifl',90:'ʿā’ila',91:'ahl',92:'aqārib',93:'ṣadīq',94:'ṣadīqa',
-    95:'nās',96:'rajul',97:'imra’a',98:'shaykh',99:'ṭabīb'
-  };
-  const TOPIC_RANGES = [
-    [0,49,'Вопросы и базовые слова'],[50,74,'Время'],[75,99,'Семья и люди'],[100,149,'Общение и чувства'],[150,199,'Дом'],
-    [200,224,'Повседневные дела'],[225,249,'Здоровье'],[250,274,'Одежда'],[275,299,'Транспорт'],[300,324,'Работа'],
-    [325,349,'Описание'],[350,399,'Действия'],[400,449,'Состояния'],[450,499,'Разговор'],[500,549,'Дом и вещи'],
-    [550,649,'Еда'],[650,699,'Места'],[700,749,'Движение'],[750,799,'Чувства'],[800,849,'Действия'],
-    [850,899,'Дом и глаголы'],[900,949,'Вопросы и короткие фразы'],[950,996,'Повседневное общение']
-  ];
-  const $ = (s,root=document) => root.querySelector(s);
-  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  const shuffle = array => { const a=array.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
-  const normalizeText = value => String(value||'').toLocaleLowerCase().replace(/[\u064B-\u065F\u0670]/g,'').replace(/[.,;:!?؟،؛()]/g,'').replace(/\s+/g,' ').trim();
-  const seededShuffle = (array,seed) => {const a=array.slice();let x=(seed>>>0)||1;const next=()=>{x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)/4294967296};for(let i=a.length-1;i>0;i--){const j=Math.floor(next()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  function uiText(value){
-    let result=String(value==null?'':value);const dictionary=UI_LOCALES[state.settings.uiLang]||{};
-    const keys=Object.keys(dictionary).sort((a,b)=>b.length-a.length);
-    for(const key of keys)if(key&&result.includes(key))result=result.split(key).join(dictionary[key]);
-    return result;
-  }
-  function localizeDom(root=document.body){
-    const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
-    while((node=walker.nextNode())){
-      const parent=node.parentElement;
-      if(!parent||parent.closest('.arabic,.question-main,.question-pron,.option-text,.match-tile,.error-part,.error-prompt,.error-translation,.error-pron,.error-ar,.word-card,.picture-credit'))continue;
-      node.nodeValue=uiText(node.nodeValue);
+  const UI_COPY = window.DUO_UI_COPY || {};
+  const LANGUAGE_NAMES = window.DUO_LANGUAGE_NAMES || {};
+  const shuffle = values => {
+    const result = values.slice();
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
     }
-  }
-  function applyStaticUi(){
-    const lang=state.settings.uiLang;document.documentElement.lang=lang==='arz'||lang==='arb'?'ar':lang;
-    document.body.classList.toggle('ui-arabic',lang==='arz'||lang==='arb');
-    document.body.classList.toggle('theme-dark',state.settings.theme==='dark');
-    document.querySelectorAll('[data-i18n]').forEach(node=>{node.textContent=uiText(node.dataset.i18n)});
-    document.querySelectorAll('[data-ui-language]').forEach(button=>{button.classList.toggle('active',button.dataset.uiLanguage===lang);button.title=languageName(button.dataset.uiLanguage);button.setAttribute('aria-label',languageName(button.dataset.uiLanguage))});
-    const brandTagline=$('#brandTagline');if(brandTagline)brandTagline.textContent=uiText('Языки для всей семьи');
-    const theme=$('#themeToggle');if(theme){theme.textContent=state.settings.theme==='dark'?'☀':'☾';theme.title=uiText(state.settings.theme==='dark'?'Светлая тема':'Тёмная тема')}
-    const repeat=$('#audioRepeat');if(repeat){repeat.title=uiText('Повторить произношение');repeat.setAttribute('aria-label',repeat.title)}
-    const modal=$('#welcomeOverlay'),name=$('#userNameInput');if(modal&&name){modal.classList.toggle('hide',!!state.userName);name.placeholder=uiText('Ваше имя')}
-    const welcomeTitle=$('#welcomeTitle'),welcomeText=$('#welcomeText'),welcomeSubmit=$('#welcomeSubmit');
-    if(welcomeTitle)welcomeTitle.textContent=uiText('Как вас зовут?');
-    if(welcomeText)welcomeText.textContent=uiText('Имя сохраняется только в этом браузере на этом устройстве.');
-    if(welcomeSubmit)welcomeSubmit.textContent=uiText('Сохранить');
-    const editName=$('[data-edit-name]');if(editName)editName.textContent=uiText('Изменить имя');
-    setConnection();
-  }
-  const itemById = new Map(DATA.map(item => [item.id,item]));
-  let state = loadState();
+    return result;
+  };
+  const seededShuffle = (values, seed) => {
+    const result = values.slice();
+    let x = (seed >>> 0) || 1;
+    const random = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
+    }
+    return result;
+  };
+  const normalizeText = value => String(value || '').toLocaleLowerCase()
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/[.,;:!?؟،؛()]/g, '').replace(/\s+/g, ' ').trim();
+
+  let DATA = [];
+  let itemById = new Map();
+  let state = null;
   let page = 'home';
   let session = null;
   let matchSession = null;
   let lastErrors = [];
   let toastTimer = null;
-  let speechBatch = 0;
   let voices = [];
+  let cacheBusy = false;
+  let cacheDone = false;
+  let cacheError = false;
+  let cacheLoaded = 0;
+  let cacheTotal = 0;
 
-  function normalizeState(saved){
+  function t(key) {
+    const lang = state && state.settings ? state.settings.uiLang : 'en';
+    const table = UI_COPY[lang] || UI_COPY.en || {};
+    return table[key] || (UI_COPY.en && UI_COPY.en[key]) || key;
+  }
+  function languageName(code) {
+    const names = LANGUAGE_NAMES[state.settings.uiLang] || LANGUAGE_NAMES.en || {};
+    return names[code] || code;
+  }
+  function pairLabel() { return languageName(state.settings.source) + ' → ' + languageName(state.settings.target); }
+  function languageClass(code) { return code === 'arz' || code === 'arb' ? 'arabic' : ''; }
+  function displayText(item, code) { return item && item[code] ? String(item[code]) : ''; }
+  function sourceText(item) { return displayText(item, state.settings.source); }
+  function targetText(item) { return displayText(item, state.settings.target); }
+  function hasPair(item) { return !!(sourceText(item) && targetText(item)); }
+  function pairPool() { return DATA.filter(hasPair); }
+  function sessionTitle(active) {
+    if (!active) return '';
+    const titleKeys = {quiz:'quizTitle',dict:'quickTitle',picture:'picturesTitle',listen:'listeningTitle',errors:'mistakesTitle'};
+    let title = t(titleKeys[active.kind] || 'quizTitle');
+    if (active.deckNumber) title += ' · ' + t('variant') + ' ' + active.deckNumber;
+    if (active.kind === 'listen') title = t('listeningTitle');
+    return title;
+  }
+  function normalizeState(saved) {
     saved = saved || {};
-    saved.items = saved.items || {};
-    saved.answered = Number(saved.answered)||0;
-    saved.correct = Number(saved.correct)||0;
-    saved.matchCorrect = Number(saved.matchCorrect)||0;
-    saved.listeningCorrect = Number(saved.listeningCorrect)||0;
-    saved.settings = Object.assign({source:'arz',target:'ru',answerStyle:'translation',rate:0.72,uiLang:'ru',theme:'light'},saved.settings||{});
-    if(!LANGS[saved.settings.source]) saved.settings.source='arz';
-    if(!LANGS[saved.settings.target] || saved.settings.target===saved.settings.source) saved.settings.target=saved.settings.source==='ru'?'arz':'ru';
-    if(!UI_LOCALES[saved.settings.uiLang])saved.settings.uiLang='ru';
-    if(!['light','dark'].includes(saved.settings.theme))saved.settings.theme='light';
-    if(!['translation','picture','both'].includes(saved.settings.answerStyle)) saved.settings.answerStyle='translation';
-    return saved;
-  }
-  function loadState(){
-    try{const current=JSON.parse(localStorage.getItem(STORAGE));if(current&&current.items)return normalizeState(current)}catch(_e){}
-    for(const key of OLD_KEYS){try{const old=JSON.parse(localStorage.getItem(key));if(old&&old.items){const migrated=normalizeState(old);localStorage.setItem(STORAGE,JSON.stringify(migrated));return migrated}}catch(_e){}}
-    return normalizeState({items:{},answered:0,correct:0});
-  }
-  function save(){try{localStorage.setItem(STORAGE,JSON.stringify(state))}catch(_e){toast('Браузер не смог сохранить прогресс на устройстве')}updateStats()}
-  function rec(id){if(!state.items[id])state.items[id]={c:0,w:0,streak:0,learned:false};return state.items[id]}
-  function record(id,ok,kind){const r=rec(id);state.answered++;if(ok){state.correct++;r.c++;r.streak++;if(r.streak>=2)r.learned=true;if(kind==='match')state.matchCorrect++;if(kind==='listen')state.listeningCorrect++}else{r.w++;r.streak=0;r.learned=false}save()}
-  function learnedCount(){return DATA.reduce((sum,item)=>sum+(rec(item.id).learned?1:0),0)}
-  function errorItems(){return DATA.filter(item=>rec(item.id).w>0&&!rec(item.id).learned).sort((a,b)=>(rec(b.id).w-rec(a.id).w)||(rec(a.id).c-rec(b.id).c))}
-  function textFor(item,language){if(!item)return '';if(language==='arz')return item.arz||item.w||'';if(language==='arb')return item.arb||MSA[item.id]||'';if(language==='ru')return item.r||'';if(language==='en')return item.e||'';if(language==='tg')return item.tg||'';if(language==='uz')return item.uz||'';return ''}
-  function promptText(item){return textFor(item,state.settings.source)}
-  function answerText(item){return textFor(item,state.settings.target)}
-  function hasPair(item){return !!textFor(item,state.settings.source)&&!!textFor(item,state.settings.target)}
-  function pairPool(){return DATA.filter(hasPair)}
-  function compatibleErrors(){return errorItems().filter(hasPair)}
-  function pairDescription(){return languageName(state.settings.source)+' → '+languageName(state.settings.target)}
-  function topicId(item){const range=TOPIC_RANGES.find(r=>item.id>=r[0]&&item.id<=r[1]);return range?range[0]:-1}
-  function topicName(item){const range=TOPIC_RANGES.find(r=>item.id>=r[0]&&item.id<=r[1]);return uiText(range?range[2]:'Слова')}
-  function pronunciation(item){if(state.settings.source==='arz')return item.id===90?'ʿēla':(item.l||'');if(state.settings.source==='arb')return MSA_PRON[item.id]||item.l||'';return ''}
-  function audioTextFor(item,language){if(language==='arz')return item.id===90?'عِيلَة':(item.v||item.arz||item.w);if(language==='arb')return item.arb||MSA[item.id]||textFor(item,language);return textFor(item,language)}
-  function audioText(item){return audioTextFor(item,state.settings.source)}
-  function langClass(language){return language==='arz'||language==='arb'?'arabic':''}
-  function languageName(language){return (UI_NAMES[state.settings.uiLang]||UI_NAMES.ru||{})[language]||LANGS[language].name}
-  const IMAGE_STORAGE='duoV3_image_index_v1';
-  let imageRecords={};
-  try{imageRecords=JSON.parse(localStorage.getItem(IMAGE_STORAGE)||'{}')||{}}catch(_e){}
-  function imageTerm(item){
-    let value=String(item&&item.imageTerm||item&&item.e||item&&item.r||item&&item.w||'').trim();
-    if(value.includes(':'))value=value.split(':').pop().trim();
-    value=value.replace(/\([^)]*\)/g,' ').replace(/[?!.,;:]/g,' ').replace(/\s+/g,' ').trim();
-    return value.split(' ').slice(0,5).join(' ');
-  }
-  function imageKey(term){return normalizeText(term).replace(/[^\p{L}\p{N} ]/gu,'').trim()}
-  function imageSource(item){return imageKey(imageTerm(item))||String(item&&item.id||'')}
-  function artKind(item){
-    const h=[item.e,item.r,item.w,item.arb].join(' ').toLowerCase();
-    const rules=[
-      ['family',/\bfamily\b|семь|عائلة|عيلة/],['home',/\bhome\b|\bhouse\b|дом|بيت/],['phone',/\bphone\b|телефон|موبايل|هاتف/],
-      ['transport',/\bcar\b|\bbus\b|\btrain\b|\bplane\b|машин|автобус|поезд|самол[её]т|عربية|قطار/],
-      ['book',/\bbook\b|книг|كتاب/],['food',/\bfood\b|\bbread\b|\bcheese\b|\bapple\b|\bmeat\b|\bfish\b|еда|хлеб|сыр|яблок|мяс|рыб|طعام|خبز|جبن|تفاح/],
-      ['drink',/\bwater\b|\btea\b|\bcoffee\b|\bmilk\b|вода|чай|кофе|молок|ماء|مياه|شاي|قهوة/],
-      ['school',/\bschool\b|\bclass\b|школ|учеб|مدرسة|كتاب/],['medical',/\bdoctor\b|\bhospital\b|врач|больниц|طبيب|مستشفى/],
-      ['clothes',/\bclothes\b|\bshirt\b|\bshoe\b|одежд|рубаш|обув|ملابس/],['money',/\bmoney\b|\bcoin\b|\bprice\b|деньг|монет|цена|فلوس|مال/],
-      ['clock',/\btime\b|\bclock\b|\bhour\b|время|час|وقت|ساعة/],['place',/\bmarket\b|\bshop\b|\bstore\b|\brestaurant\b|рынок|магазин|ресторан|سوق|مطعم/],
-      ['work',/\bwork\b|\bjob\b|работ|должност|شغل|عمل/],['key',/\bkey\b|ключ|مفتاح/],['door',/\bdoor\b|двер|باب/],
-      ['bed',/\bbed\b|кроват|سرير/],['window',/\bwindow\b|окно|شباك/],['heart',/\blove\b|\bheart\b|любов|сердц|حب/],
-      ['person',/\bmother\b|\bfather\b|\bman\b|\bwoman\b|\bchild\b|мать|отец|мужчин|женщин|реб[её]нок|أم|أب|رجل|امرأة/],
-      ['place',/\bcity\b|\bcountry\b|город|страна|مدينة|بلد/]
-    ];
-    return (rules.find(rule=>rule[1].test(h))||['word',null])[0];
-  }
-  function artSvg(item){
-    const kind=artKind(item);
-    const drawings={
-      family:'<circle cx="58" cy="53" r="16" fill="#f4c49a"/><circle cx="112" cy="43" r="19" fill="#d89d75"/><circle cx="164" cy="53" r="16" fill="#efba8c"/><path d="M30 138c3-34 11-52 28-52s25 18 28 52M78 143c3-42 13-64 34-64s31 22 34 64M136 138c3-34 11-52 28-52s25 18 28 52" fill="#2f8c5c" stroke="#155b39" stroke-width="5" stroke-linejoin="round"/>',
-      home:'<path d="M30 85 110 25l80 60v70H30z" fill="#e8c78d" stroke="#805d34" stroke-width="7"/><path d="m20 86 90-70 90 70" fill="none" stroke="#b84f3d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M89 155v-45h42v45M49 94h30v27H49zM145 94h30v27h-30z" fill="#fbf8ed" stroke="#805d34" stroke-width="5"/>',
-      phone:'<rect x="67" y="18" width="86" height="142" rx="17" fill="#315f77" stroke="#193e51" stroke-width="7"/><rect x="76" y="34" width="68" height="106" rx="6" fill="#d8f1ed"/><circle cx="110" cy="151" r="4" fill="#fff"/><path d="M91 75h36M91 91h26M91 107h32" stroke="#418f80" stroke-width="7" stroke-linecap="round"/>',
-      transport:'<path d="M39 115 54 72q5-14 20-14h64q13 0 20 14l14 43" fill="#3c91b3" stroke="#245d78" stroke-width="7"/><path d="M32 112h146v30H32z" rx="9" fill="#e96e4b" stroke="#9e452f" stroke-width="7"/><circle cx="64" cy="145" r="13" fill="#343b3d"/><circle cx="149" cy="145" r="13" fill="#343b3d"/><path d="M68 78h74l14 31H55z" fill="#d6f0f4" stroke="#245d78" stroke-width="5"/>',
-      book:'<path d="M28 43q41-15 82 6v104q-42-22-82-7zM192 43q-41-15-82 6v104q42-22 82-7z" fill="#f8e8a6" stroke="#7f6130" stroke-width="7"/><path d="M109 52v102M47 65q20-5 43 3M47 84q20-5 43 3M47 103q20-5 43 3M127 65q20-5 43 3M127 84q20-5 43 3M127 103q20-5 43 3" stroke="#a98750" stroke-width="5" stroke-linecap="round"/>',
-      food:'<path d="M44 87q66 62 132 0" fill="#e96c49" stroke="#a4442e" stroke-width="7"/><path d="M43 86h134" stroke="#805d34" stroke-width="8" stroke-linecap="round"/><circle cx="79" cy="71" r="24" fill="#efc84e"/><circle cx="121" cy="65" r="26" fill="#72ad60"/><circle cx="151" cy="76" r="20" fill="#d95c50"/><path d="M79 47q0-20 17-21M121 39q7-17 23-12M151 56q3-13 15-14" stroke="#537a44" stroke-width="6" stroke-linecap="round"/>',
-      drink:'<path d="M69 50h82l-8 98H78z" fill="#bde7e4" stroke="#427f7c" stroke-width="7"/><path d="M74 91h74l-5 54H79z" fill="#55b7b6"/><path d="M151 68q40 0 24 42h-27" fill="none" stroke="#427f7c" stroke-width="8"/><path d="M110 33c-18 23 18 25 0 46" fill="none" stroke="#74a975" stroke-width="6" stroke-linecap="round"/>',
-      school:'<path d="M28 67 110 25l82 42v95H28z" fill="#f2d88d" stroke="#77613a" stroke-width="7"/><path d="M25 70h170M79 161v-45h62v45M46 87h23v24H46zM151 87h23v24h-23z" fill="#fff8dc" stroke="#77613a" stroke-width="5"/><path d="M110 21v-13M110 8h35l-12 12h-23" fill="#d95b4c" stroke="#94423b" stroke-width="5"/>',
-      medical:'<rect x="39" y="38" width="142" height="119" rx="16" fill="#fff" stroke="#629d7d" stroke-width="7"/><path d="M94 61h32v27h27v32h-27v27H94v-27H67V88h27z" fill="#d95450"/>',
-      clothes:'<path d="m72 37 22 15q16 8 32 0l22-15 35 26-21 31-18-11v76H66V83L48 94 27 63z" fill="#5da3c2" stroke="#316a84" stroke-width="7" stroke-linejoin="round"/><path d="M94 52q16 17 32 0" fill="none" stroke="#fff" stroke-width="6"/>',
-      money:'<ellipse cx="110" cy="128" rx="65" ry="24" fill="#e5b64e" stroke="#98732e" stroke-width="7"/><path d="M45 103v25q5 23 65 24 60-1 65-24v-25" fill="#edca72" stroke="#98732e" stroke-width="7"/><ellipse cx="110" cy="101" rx="65" ry="24" fill="#f4d783" stroke="#98732e" stroke-width="7"/><circle cx="110" cy="100" r="12" fill="#d59a38"/><path d="M55 66h110" stroke="#597b55" stroke-width="8" stroke-linecap="round"/>',
-      clock:'<circle cx="110" cy="92" r="65" fill="#fff7dc" stroke="#627f6c" stroke-width="8"/><path d="M110 45v49l34 18" fill="none" stroke="#b74f41" stroke-width="8" stroke-linecap="round"/><path d="M110 19v10M183 92h-10M110 165v-10M37 92h10" stroke="#627f6c" stroke-width="6" stroke-linecap="round"/>',
-      place:'<path d="M110 161s-58-58-58-95a58 58 0 1 1 116 0c0 37-58 95-58 95" fill="#e36b53" stroke="#a34033" stroke-width="7"/><circle cx="110" cy="65" r="21" fill="#fff5dc"/><path d="M33 158h154" stroke="#6b8d63" stroke-width="9" stroke-linecap="round"/>',
-      work:'<rect x="31" y="58" width="158" height="97" rx="13" fill="#4d8fb0" stroke="#315f77" stroke-width="7"/><path d="M77 58V39q0-12 13-12h40q13 0 13 12v19M31 96h158M91 91h38v17H91z" fill="#d9edf0" stroke="#315f77" stroke-width="7"/>',
-      key:'<circle cx="75" cy="85" r="37" fill="#e8bd58" stroke="#9b752c" stroke-width="8"/><circle cx="75" cy="85" r="14" fill="#f9f0d3"/><path d="M107 85h76v18h-21v20h-20v-20h-35" fill="#e8bd58" stroke="#9b752c" stroke-width="8" stroke-linejoin="round"/>',
-      door:'<rect x="56" y="24" width="109" height="142" rx="5" fill="#bd8050" stroke="#744b32" stroke-width="8"/><path d="M78 46h66v120H78z" fill="#d9a36b" stroke="#744b32" stroke-width="6"/><circle cx="132" cy="104" r="6" fill="#f4d477"/>',
-      bed:'<path d="M34 125V70M34 116h151v42M45 84h53q18 0 18 20v12H45z" fill="#80b6c5" stroke="#466d78" stroke-width="7"/><path d="M34 125h151M51 158v12M170 158v12" stroke="#735739" stroke-width="8" stroke-linecap="round"/>',
-      window:'<rect x="39" y="30" width="142" height="130" rx="6" fill="#c9eaf0" stroke="#795b3d" stroke-width="9"/><path d="M110 34v122M43 95h134" stroke="#795b3d" stroke-width="8"/><path d="M55 45h42v39H55zM123 45h42v39h-42z" fill="#eaf8f8"/>',
-      heart:'<path d="M110 153 47 94C5 48 68 14 110 59c42-45 105-11 63 35z" fill="#e76b63" stroke="#a33e43" stroke-width="8"/><path d="M49 142h122" stroke="#63966a" stroke-width="8" stroke-linecap="round"/>',
-      person:'<circle cx="110" cy="58" r="31" fill="#eec49b"/><path d="M49 159c3-46 25-70 61-70s58 24 61 70" fill="#4f9a68" stroke="#2e6945" stroke-width="8"/><path d="M82 56q28 15 56 0" fill="none" stroke="#8b5840" stroke-width="5" stroke-linecap="round"/>',
-      word:'<path d="M47 34h126v126H47z" rx="12" fill="#eff4e9" stroke="#6f9076" stroke-width="7"/><path d="M70 69h80M70 94h59M70 119h72" stroke="#438456" stroke-width="8" stroke-linecap="round"/><circle cx="161" cy="45" r="17" fill="#edc354" stroke="#9c7728" stroke-width="5"/>'
+    const settings = Object.assign({source:'arz',target:'ru',answerStyle:'translation',rate:0.70,uiLang:'en',theme:'light'}, saved.settings || {});
+    if (!LANGS[settings.source]) settings.source = 'arz';
+    if (!LANGS[settings.target] || settings.target === settings.source) settings.target = settings.source === 'ru' ? 'arz' : 'ru';
+    if (!UI_COPY[settings.uiLang]) settings.uiLang = 'en';
+    if (!['translation','picture','both'].includes(settings.answerStyle)) settings.answerStyle = 'translation';
+    if (!['light','dark'].includes(settings.theme)) settings.theme = 'light';
+    settings.rate = Math.min(1, Math.max(0.55, Number(settings.rate) || 0.70));
+    return {
+      version:4,
+      items:saved.items && typeof saved.items === 'object' ? saved.items : {},
+      answered:Number(saved.answered) || 0, correct:Number(saved.correct) || 0,
+      matchCorrect:Number(saved.matchCorrect) || 0, listeningCorrect:Number(saved.listeningCorrect) || 0,
+      settings, lastRound:saved.lastRound || null
     };
-    return '<svg class="local-art" viewBox="0 0 220 190" role="img" aria-label="'+esc(imageTerm(item))+'"><rect x="0" y="0" width="220" height="190" rx="18" fill="#f3f7ef"/>'+drawings[kind]+'</svg>';
   }
-  function iconFor(item){
-    const term=imageTerm(item);
-    return '<span class="picture-frame" data-picture-id="'+item.id+'" data-image-term="'+esc(term)+'">'+artSvg(item)+'<img class="photo-img" alt="'+esc(term)+'" loading="lazy" decoding="async"></span>';
+  function loadState() {
+    try {
+      const current = JSON.parse(localStorage.getItem(STORAGE) || 'null');
+      if (current) return normalizeState(current);
+    } catch (_) {}
+    /* Keep the learner's local name and preferences from V3; card IDs have changed, so old scores are not attached to new words. */
+    try {
+      const old = JSON.parse(localStorage.getItem('duoV3_local_v1') || 'null');
+      if (old) return normalizeState({settings:Object.assign({},old.settings || {},{uiLang:'en'})});
+    } catch (_) {}
+    return normalizeState({});
   }
-  function metaText(value){const doc=new DOMParser().parseFromString(String(value||''),'text/html');return (doc.body.textContent||'').replace(/\s+/g,' ').trim()}
-  async function findImage(term){
-    const key=imageKey(term);if(!key)return null;if(Object.prototype.hasOwnProperty.call(imageRecords,key))return imageRecords[key]||null;
-    if(!navigator.onLine)return null;
-    try{
-      const query=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrsearch:key+' photo',gsrnamespace:'6',gsrlimit:'8',gsrsort:'popular',prop:'imageinfo',iiprop:'url|extmetadata',iiurlwidth:'480'});
-      const response=await fetch('https://commons.wikimedia.org/w/api.php?'+query.toString());if(!response.ok)throw new Error('Image search failed');
-      const json=await response.json(),pages=Object.values(json.query&&json.query.pages||{});
-      const reject=/logo|icon|flag|map|diagram|screenshot|poster|banner|coat of arms/i;
-      const page=pages.find(p=>p.imageinfo&&p.imageinfo[0]&&p.imageinfo[0].thumburl&&!reject.test(p.title||''))||pages.find(p=>p.imageinfo&&p.imageinfo[0]&&p.imageinfo[0].thumburl);
-      if(!page){imageRecords[key]=false;saveImageRecords();return null}
-      const info=page.imageinfo[0],meta=info.extmetadata||{};
-      const record={url:info.thumburl,title:page.title||key,source:info.descriptionurl||'',artist:metaText(meta.Artist&&meta.Artist.value),license:metaText(meta.LicenseShortName&&meta.LicenseShortName.value)};
-      imageRecords[key]=record;saveImageRecords();return record;
-    }catch(_e){return null}
+  function save() {
+    try { localStorage.setItem(STORAGE, JSON.stringify(state)); }
+    catch (_) { toast('Progress could not be saved in this browser.'); }
+    updateStats();
   }
-  function saveImageRecords(){try{localStorage.setItem(IMAGE_STORAGE,JSON.stringify(imageRecords))}catch(_e){}}
-  async function hydrateImages(root=document){
-    const frames=[...root.querySelectorAll('.picture-frame[data-picture-id]')];
-    for(const frame of frames){
-      if(frame.dataset.hydrated==='1')continue;frame.dataset.hydrated='1';
-      const term=frame.dataset.imageTerm||'',item=itemById.get(Number(frame.dataset.pictureId));const record=await findImage(term);
-      if(!record||!frame.isConnected)continue;
-      const img=frame.querySelector('.photo-img');if(!img)continue;
-      try{const response=await fetch(record.url,{mode:'cors'});if(!response.ok)continue}catch(_e){continue}
-      img.src=record.url;img.onload=()=>frame.classList.add('has-photo');
-      const credit=(frame.parentElement&&frame.parentElement.querySelector('[data-image-credit-id="'+Number(frame.dataset.pictureId)+'"]'))||root.querySelector('[data-image-credit-id="'+Number(frame.dataset.pictureId)+'"]');
-      if(credit&&record.source){credit.href=record.source;credit.textContent=[record.title.replace(/^File:/,''),record.artist,record.license].filter(Boolean).join(' · ');credit.classList.remove('hide')}
-    }
+  function record(id, correct, kind) {
+    if (!state.items[id]) state.items[id] = {c:0,w:0,streak:0,learned:false};
+    const row = state.items[id];
+    state.answered++;
+    if (correct) {
+      state.correct++; row.c++; row.streak++;
+      if (row.streak >= 2) row.learned = true;
+      if (kind === 'match') state.matchCorrect++;
+      if (kind === 'listen') state.listeningCorrect++;
+    } else { row.w++; row.streak = 0; row.learned = false; }
+    save();
   }
-  async function downloadPairImages(){
-    const terms=Array.from(new Set(pairPool().map(imageTerm).filter(Boolean))),status=$('#offlineImagesStatus'),progress=$('#offlineImagesProgress');
-    if(!terms.length){toast('Для этой пары нет картинок для загрузки');return}
-    if(!navigator.onLine){toast('Для загрузки фотографий нужно подключение к интернету');return}
-    let done=0,photos=0,index=0;const concurrency=4;
-    if(status)status.textContent=uiText('Подготовка картинок для офлайн-доступа')+' 0 / '+terms.length;
-    const bar=progress&&progress.querySelector('i');
-    const worker=async()=>{while(index<terms.length){const term=terms[index++];const record=await findImage(term);if(record&&record.url){try{const response=await fetch(record.url);if(response.ok)photos++}catch(_e){}}done++;if(status)status.textContent=uiText('Подготовка картинок для офлайн-доступа')+' '+done+' / '+terms.length;if(bar)bar.style.width=Math.round(done/terms.length*100)+'%'}};
-    await Promise.all(Array.from({length:concurrency},worker));
-    toast(uiText('Готово для офлайн-доступа')+': '+photos+' / '+terms.length);
+  function recordFor(id) {
+    return state.items[id] || {c:0,w:0,streak:0,learned:false};
   }
-  function availableItems(){return pairPool().length}
+  function learnedCount() { return DATA.reduce((count,item) => count + (recordFor(item.id).learned ? 1 : 0), 0); }
+  function errorItems() {
+    return DATA.filter(item => recordFor(item.id).w > 0 && !recordFor(item.id).learned)
+      .sort((a,b) => recordFor(b.id).w - recordFor(a.id).w || recordFor(a.id).c - recordFor(b.id).c);
+  }
+  function compatibleErrors() { return errorItems().filter(hasPair); }
+  function itemImage(item, extraClass) {
+    return '<img class="local-card-image ' + (extraClass || '') + '" src="' + esc(item.image) + '" alt="' + esc(item.en) + '" loading="lazy" decoding="async">';
+  }
+  function answerPicture(item, includeTranslation) {
+    return '<span class="answer-picture">' + itemImage(item) + (includeTranslation ? '<span class="option-text ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</span>' : '') + '</span>';
+  }
+  function selectedAnswer(item) {
+    if (state.settings.answerStyle === 'picture') return answerPicture(item, false);
+    if (state.settings.answerStyle === 'both') return answerPicture(item, true);
+    return '<span class="option-text ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</span>';
+  }
+  function translatedWordCard(item, showImage) {
+    return '<article class="word-card">' + (showImage ? itemImage(item) : '') +
+      '<button class="word-source ' + languageClass(state.settings.source) + '" data-speak-id="' + esc(item.id) + '" data-speak-lang="' + esc(state.settings.source) + '">' + esc(sourceText(item)) + ' 🔊</button>' +
+      '<b class="word-target ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</b>' +
+      '<small>' + esc(languageName(state.settings.source)) + ' → ' + esc(languageName(state.settings.target)) + '</small></article>';
+  }
 
-  function showToast(message){const node=$('#toast');if(!node)return;node.textContent=uiText(message);node.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove('show'),2600)}
-  function toast(message){showToast(message)}
-  function setConnection(){const node=$('#connectionState');if(!node)return;const online=navigator.onLine;node.classList.toggle('online',online);node.innerHTML='<i></i> '+uiText(online?'онлайн':'офлайн')}
-  function updateStats(){
-    const total=state.answered?Math.round(state.correct/state.answered*100):0;
-    const note=$('#pairNote');if(note){const pool=availableItems();note.textContent=uiText('Доступно в выбранной паре')+': '+pool+' · '+uiText('произносится только язык слева')+'. '+(state.settings.answerStyle==='picture'?uiText('Ответы показаны картинками.'):state.settings.answerStyle==='both'?uiText('Ответы показаны картинкой и переводом.'):uiText('Ответы показаны переводом.'))}
-    const rate=$('#rateLabel');if(rate)rate.textContent=Number(state.settings.rate).toFixed(2).replace('.',',')+'×';
-    localizeDom();
-  }
-  function fillControls(){
-    const from=$('#sourceLanguage'),to=$('#targetLanguage');
-    from.innerHTML=LANGUAGE_ORDER.map(code=>'<option value="'+code+'">'+esc(languageName(code))+'</option>').join('');
-    to.innerHTML=LANGUAGE_ORDER.map(code=>'<option value="'+code+'">'+esc(languageName(code))+'</option>').join('');
-    const style=$('#answerStyle');style.options[0].text=uiText('Перевод');style.options[1].text=uiText('Картинки');style.options[2].text=uiText('Перевод + картинка');
-    from.value=state.settings.source;to.value=state.settings.target;style.value=state.settings.answerStyle;$('#speechRate').value=String(state.settings.rate);applyStaticUi();updateStats();
-  }
-  function setPage(next){page=next;render();document.querySelectorAll('#bottomNav button').forEach(button=>button.classList.toggle('active',button.dataset.page===navTarget(next)));window.scrollTo({top:0,behavior:'smooth'})}
-  function navTarget(current){if(current==='session')return session&&session.kind==='dict'?'dictSetup':'quizSetup';if(current==='quiz'||current==='listenSetup'||current==='listen')return 'quizSetup';if(current==='dict')return 'dictSetup';if(current==='match')return 'matchSetup';if(current==='errors'||current==='stats')return 'more';return current}
-  function baseHome(){
-    const learned=learnedCount(),errors=errorItems().length,acc=state.answered?Math.round(state.correct/state.answered*100):0,pool=availableItems();
-    return '<section class="home-hero"><h1>Изучайте слова в своём темпе</h1><p>'+esc(pairDescription())+' · автоматически слушайте фразу, выбирайте перевод или картинку.</p>'+(state.userName?'<div class="home-user">'+uiText('Добро пожаловать')+', '+esc(state.userName)+'</div>':'')+'<div class="stat-strip"><div class="stat"><b>'+pool+'</b><span>карточек в выбранной паре</span></div><div class="stat"><b>'+learned+'</b><span>выучено</span></div><div class="stat"><b>'+acc+'%</b><span>точность</span></div></div></section>'+
-      '<div class="section-head"><h2>Выберите занятие</h2></div><div class="mode-grid">'+
-      '<button class="mode-card" data-open="quizSetup"><span class="mode-icon">🎧</span><strong>Quiz</strong><small>50 вопросов · правильный ответ ведёт дальше</small></button>'+
-      '<button class="mode-card" data-open="dictSetup"><span class="mode-icon">⚡</span><strong>Быстро · 100 слов</strong><small>Одно слово — один ответ. Верный ответ автоматически открывает следующую карточку.</small></button>'+
-      '<button class="mode-card" data-open="pictureSetup"><span class="mode-icon">🖼️</span><strong>Словарь с картинками</strong><small>Слушайте язык источника и выбирайте изображение с переводом.</small></button>'+
-      '<button class="mode-card" data-open="listenSetup"><span class="mode-icon">🔊</span><strong>Слушание</strong><small>Слушайте выбранный язык и отвечайте</small></button>'+
-      '<button class="mode-card" data-open="matchSetup"><span class="mode-icon">🧩</span><strong>Matching 5×5</strong><small>Соединяйте пять фраз с ответами</small></button>'+
-      '<button class="mode-card" data-open="errors"><span class="mode-icon">📝</span><strong>Ошибки · '+errors+'</strong><small>Повторяйте карточки, где ошиблись</small></button>'+
-      '<button class="mode-card" data-open="stats"><span class="mode-icon">📈</span><strong>Прогресс</strong><small>Результаты и сохранённые слова</small></button></div>'+
-      '<div class="note-box" style="margin-top:12px"><b>Доступный словарь сейчас:</b> '+DATA.length+' слов и фраз в базе. Для выбранной пары доступны '+pool+' карточек; число зависит от языков.</div>'+
-      '<div class="home-links"><button class="offline-images-button" data-download-images>Скачать фотографии и картинки для офлайн-доступа</button><div id="offlineImagesStatus" class="tiny"></div><div class="offline-images-progress" id="offlineImagesProgress"><i></i></div><a class="telegram-link" href="https://t.me/duov3" target="_blank" rel="noopener">Следить за обновлениями и поддержать автора · t.me/duov3</a></div><div class="home-credit">Специально для вас от Мухаммада · <button type="button" class="link-button" data-edit-name>Изменить имя</button></div>';
-  }
-  function renderHome(){return baseHome()}
-  function makeQuizVariants(){return Array.from({length:80},(_,i)=>({index:i,items:makeDeck(pairPool(),50,i+1)}))}
-  function makeDeck(pool,count,index){if(!pool.length)return [];const n=pool.length;const ordered=seededShuffle(pool,82453+index*997);const start=(Math.max(0,index-1)*count)%n;const result=[];for(let i=0;i<Math.min(count,n);i++)result.push(ordered[(start+i)%n]);return result}
-  function renderQuizSetup(){
-    const count=availableItems();if(!count)return '<div class="empty"><b>Для этой пары пока нет слов</b>Выберите египетский арабский, русский или английский. Фусха пока заполнена для части слов.</div>';
-    const variants=makeQuizVariants();
-    return '<section class="setup-card"><h2>Quiz</h2><p>'+esc(pairDescription())+' · из '+count+' доступных карточек выберите набор из 50 заданий. Наборы меняются, чтобы повторение возвращалось.</p><div class="deck-list">'+variants.map(v=>'<button class="deck-button" data-start-quiz="'+v.index+'"><b>Вариант '+(v.index+1)+'</b><small>'+v.items.length+' вопросов · '+esc(topicName(v.items[0]||{id:0}))+'</small></button>').join('')+'</div><button class="btn secondary full" data-random-quiz="1" style="margin-top:10px">Случайные 50</button></section>';
-  }
-  function makeDictionaryDecks(){const pool=pairPool();if(!pool.length)return [];return Array.from({length:40},(_,i)=>makeDeck(pool,100,i+1))}
-  function renderDictionarySetup(){
-    const pool=pairPool(),decks=makeDictionaryDecks();
-    if(!pool.length)return '<div class="empty"><b>Для этой пары пока нет слов</b>Выберите другой язык. Фусха пока заполнена не полностью.</div>';
-    return '<section class="setup-card"><h2>Быстрое изучение</h2><p>В каждой карточке один вариант перевода или одна картинка. Приложение произнесёт слово, вы нажмёте единственную кнопку, и откроется следующая карточка.</p><div class="hint">В выбранной паре доступно <b>'+pool.length+' разных карточек</b>. Подготовлено 40 вариантов по 100 карточек; если в паре меньше 4 000 слов, некоторые слова повторяются в разных вариантах.</div><div class="deck-list" style="margin-top:11px">'+decks.map((items,i)=>'<button class="deck-button" data-start-dict="'+i+'"><b>Вариант '+(i+1)+'</b><small>'+items.length+' карточек · '+esc(topicName(items[0]))+'</small></button>').join('')+'</div></section>';
-  }
-  function renderPictureSetup(){
-    const pool=pairPool(),decks=makeDictionaryDecks();
-    if(!pool.length)return '<div class="empty"><b>Для этой пары пока нет слов</b>Выберите другой язык.</div>';
-    return '<section class="setup-card"><h2>Словарь с картинками</h2><p>'+esc(pairDescription())+' · '+uiText('Приложение произнесёт слово или фразу. Откройте картинку с переводом, затем переходите дальше.')+'</p><div class="hint">'+uiText('В выбранной паре доступно')+' '+pool.length+' '+uiText('карточек')+'. '+uiText('Фотографии и рисунки загружаются из Wikimedia Commons при наличии интернета; локальные рисунки доступны офлайн. Нажмите на главной странице кнопку загрузки, чтобы сохранить найденные изображения.')+'</div><div class="deck-list" style="margin-top:11px">'+decks.map((items,i)=>'<button class="deck-button" data-start-picture="'+i+'"><b>'+uiText('Вариант ')+(i+1)+'</b><small>'+uiText('100 карточек с изображениями')+'</small></button>').join('')+'</div></section>';
-  }
-  function renderListenSetup(){return '<section class="setup-card"><h2>Слушание</h2><p>Карточка сначала произносится на выбранном языке: <b>'+esc(languageName(state.settings.source))+'</b>. Нажмите ответ. Верный ответ автоматически откроет следующий.</p><div class="hint">Вопросы составляются из '+availableItems()+' доступных карточек языковой пары.</div><button class="btn full" data-start-listen="1" style="margin-top:14px">Начать слушать →</button><button class="btn secondary full" data-listen-errors="1" style="margin-top:8px">Повторить ошибки</button></section>'}
-  function renderMatchSetup(){return '<section class="setup-card"><h2>Matching 5×5</h2><p>Сначала приложение произнесёт вслух пять фраз. Нажмите карточку слева, затем соответствующий ответ справа. Нажатие на левую фразу повторяет произношение.</p><div class="hint">В игре используется пара <b>'+esc(pairDescription())+'</b> и ваш выбор ответов: <b>'+styleName()+'</b>.</div><button class="btn full" data-start-match="1" style="margin-top:14px">Начать Matching →</button><button class="btn secondary full" data-match-errors="1" style="margin-top:8px">Собрать Matching из ошибок</button></section>'}
-  function styleName(){return state.settings.answerStyle==='picture'?'картинки':state.settings.answerStyle==='both'?'перевод + картинка':'перевод'}
-  function renderMore(){return '<div class="section-head"><h2>Ещё разделы</h2><p>'+esc(pairDescription())+'</p></div><div class="more-grid"><button class="more-card" data-open="errors"><span>📝</span>Ошибки<small>'+errorItems().length+' слов для повторения</small></button><button class="more-card" data-open="stats"><span>📈</span>Прогресс<small>'+state.answered+' ответов · '+learnedCount()+' выучено</small></button></div><section class="setup-card"><h2>Произношение</h2><p>На карточках видна подсказка латиницей. Голос выбирает система iPhone/Safari для языка слева. Для более чёткого звучания можно снизить скорость ползунком сверху.</p><button class="btn secondary full" data-speech-test="1">Проверить голос</button><p class="tiny" style="margin-top:10px">При первом запуске устройству нужен интернет. После загрузки сайта на экран «Домой» файлы приложения сохраняются для офлайн-работы. Загруженный голос iOS должен оставаться доступен офлайн.</p></section><section class="setup-card"><h2>Перенос прогресса</h2><p>Версия 3 пробует прочитать прогресс предыдущей версии на этом же iPhone и в том же браузере.</p><button class="btn warn full" data-clear-progress="1">Сбросить прогресс этого устройства</button></section>'}
-  function promptMarkup(item){const lang=state.settings.source,text=promptText(item),pron=pronunciation(item);return '<div class="question-box" data-repeat="1" role="button" tabindex="0" aria-label="'+esc(uiText('Повторить произношение'))+'"><div class="question-label">'+esc(languageName(lang))+' · '+esc(uiText('Нажмите, чтобы повторить'))+'</div><div class="question-main '+langClass(lang)+'">'+esc(text)+'</div>'+(pron?'<div class="question-pron">'+esc(pron)+'</div>':'')+'<div class="listen-tip">🔊 '+esc(uiText('Сначала слушайте, затем выбирайте'))+'</div></div>'}
-  function answerSignature(item){const style=state.settings.answerStyle;if(style==='picture')return imageSource(item);if(style==='both')return normalizeText(answerText(item));return normalizeText(answerText(item))}
-  function choicesFor(item,count){
-    const pool=pairPool().filter(candidate=>candidate.id!==item.id);
-    const same=shuffle(pool.filter(candidate=>topicId(candidate)===topicId(item)));
-    const rest=shuffle(pool.filter(candidate=>topicId(candidate)!==topicId(item)));
-    const chosen=[];const seen=new Set([answerSignature(item)]);
-    for(const candidate of same.concat(rest)){
-      const sig=answerSignature(candidate);if(!sig||seen.has(sig))continue;seen.add(sig);chosen.push(candidate);if(chosen.length>=count-1)break;
-    }
-    return shuffle([item].concat(chosen));
-  }
-  function optionMarkup(item,selected,correct,answerId){
-    const style=state.settings.answerStyle,target=state.settings.target;
-    const cls=langClass(target);let label='';
-    if(style!=='picture')label='<span class="option-text '+cls+'">'+esc(answerText(item))+'</span>';
-    if(style==='picture')label=iconFor(item);
-    if(style==='both')label=iconFor(item)+'<span><span class="option-text '+cls+'">'+esc(answerText(item))+'</span></span>';
-    let status='';if(selected===item.id)status=correct?'correct':'wrong';else if(selected!=null){if(!correct&&item.id===answerId)status='correct';else status='muted'}
-    const pict=style==='picture'||style==='both';
-    const credit=pict?'<a class="picture-credit hide" data-image-credit-id="'+item.id+'" target="_blank" rel="noopener"></a>':'';
-    return '<div class="choice-wrap"><button class="choice '+(pict?'picture-choice ':'')+(cls==='arabic'?'answer-ar ':'')+status+'" data-answer="'+item.id+'" '+(selected!=null?'disabled':'')+'>'+label+'</button>'+credit+'</div>';
-  }
-  function errorDetails(item){const source=state.settings.source,target=state.settings.target,spoken=audioText(item),sourceRtl=langClass(source)==='arabic'?' rtl':'',targetRtl=langClass(target)==='arabic'?' rtl':'';return '<div class="error-box"><h3>✕ Ошибка</h3><div class="error-parts"><div class="error-part"><small>'+esc(languageName(source))+' · '+esc(uiText('Нажмите, чтобы слушать'))+'</small><span class="'+langClass(source)+sourceRtl+'" data-speak-id="'+item.id+'" data-speak-lang="'+source+'">'+esc(textFor(item,source))+'</span></div><div class="error-part"><small>'+esc(languageName(target))+'</small><span class="'+langClass(target)+targetRtl+'">'+esc(textFor(item,target))+'</span></div><div class="error-part"><small>'+esc(uiText('Произношение'))+'</small>'+esc(source==='arz'?pronunciation(item):source==='arb'?(MSA_PRON[item.id]||''):spoken)+'</div></div></div>'}
-  function currentSessionCard(){if(!session)return null;return session.items[session.pos]||null}
-  function renderSession(){
-    if(!session)return '<div class="empty"><b>Раунд не запущен</b><button class="btn" data-open="home">На главную</button></div>';
-    const item=currentSessionCard();if(!item)return renderResult();
-    const total=session.items.length,progress=Math.round((session.pos/total)*100);
-    const selected=session.selected==null?null:session.selected;
-    const choices=session.kind==='dict'?[item]:(session.currentChoices||choicesFor(item,4));session.currentChoices=choices;
-    const answered=selected!=null;
-    let feedback='';
-    if(answered){if(session.lastCorrect){feedback='<div class="feedback good">✓ Правильно. Следующий вопрос откроется автоматически.</div>'}else{feedback='<div class="feedback bad">✕ Пока остаёмся на этом вопросе. Посмотрите правильный ответ и нажмите «Следующий».</div>'+errorDetails(item)}}
-    return '<section class="quiz-card '+(session.kind==='dict'?'dictionary-card':'')+'"><div class="quiz-top"><span>'+(session.title||'Quiz')+' · '+(session.pos+1)+' / '+total+'</span><span class="progress-track"><i style="width:'+progress+'%"></i></span></div>'+promptMarkup(item)+'<div class="answer-title">'+(session.kind==='dict'?'Нажмите, чтобы открыть ответ':'Выберите правильный ответ')+'</div><div class="choices '+(session.kind==='dict'?'dict-choice':'')+'">'+choices.map(option=>optionMarkup(option,selected,session.lastCorrect, item.id)).join('')+'</div>'+feedback+'<div class="question-actions"><button class="btn secondary" data-repeat="1">🔊 Повторить</button>'+(answered&&!session.lastCorrect?'<button class="btn" data-next="1">Следующий →</button>':'')+'</div></section>';
-  }
-  function startQuiz(items,title,kind){
-    if(!items.length){toast('В этой паре пока нет карточек');return}
-    if(session&&session.advanceTimer)clearTimeout(session.advanceTimer);
-    session={items:items.slice(),title:title,kind:kind||'quiz',pos:0,good:0,bad:0,errors:[],selected:null,lastCorrect:false,currentChoices:null};
-    setPage('session');const item=currentSessionCard();if(item)speakCard(item);
-  }
-  function renderSessionAndSpeak(){render();const item=currentSessionCard();if(item)speakCard(item)}
-  function handleAnswer(id){
-    if(!session||session.selected!=null)return;
-    const item=currentSessionCard();if(!item)return;
-    const correct=Number(id)===item.id;session.selected=Number(id);session.lastCorrect=correct;
-    if(correct){session.good++;record(item.id,true,session.kind)}else{session.bad++;session.errors.push(item.id);record(item.id,false,session.kind)}
+  function setInterfaceLanguage(code) {
+    if (!UI_COPY[code]) return;
+    state.settings.uiLang = code;
+    applyStaticUi();
+    fillControls();
     render();
-    if(correct){session.advanceTimer=setTimeout(()=>advanceSession(),session.kind==='dict'?100:720)}
+    save();
   }
-  function advanceSession(){
-    if(!session)return;clearTimeout(session.advanceTimer);
-    if(session.pos+1>=session.items.length){finishSession();return}
-    session.pos++;session.selected=null;session.lastCorrect=false;session.currentChoices=null;renderSessionAndSpeak();
+  function applyStaticUi() {
+    const lang = state.settings.uiLang;
+    const arabic = lang === 'arz' || lang === 'arb';
+    document.documentElement.lang = arabic ? 'ar' : lang;
+    document.documentElement.dir = arabic ? 'rtl' : 'ltr';
+    document.body.classList.toggle('ui-arabic', arabic);
+    document.body.classList.toggle('theme-dark', state.settings.theme === 'dark');
+    document.querySelectorAll('[data-ui]').forEach(node => { node.textContent = t(node.dataset.ui); });
+    document.querySelectorAll('[data-ui-language]').forEach(button => {
+      const active = button.dataset.uiLanguage === lang;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+      const localeName = languageName(button.dataset.uiLanguage);
+      button.title = localeName; button.setAttribute('aria-label', localeName);
+    });
+    const tagline = $('#brandTagline');
+    if (tagline) tagline.textContent = t('family');
+    const theme = $('#themeToggle');
+    if (theme) {
+      theme.textContent = state.settings.theme === 'dark' ? '☀' : '☾';
+      theme.title = t(state.settings.theme === 'dark' ? 'themeLight' : 'themeDark');
+      theme.setAttribute('aria-label', theme.title);
+    }
+    const repeat = $('#audioRepeat');
+    if (repeat) { repeat.title = t('repeat'); repeat.setAttribute('aria-label', t('repeat')); }
+    setConnection();
+    updateCacheUi();
+    document.title = 'Duo V4 · ' + t('family');
   }
-  function finishSession(){
-    if(!session)return;lastErrors=Array.from(new Set(session.errors));const done={good:session.good,bad:session.bad,total:session.good+session.bad,title:session.title,errors:lastErrors.slice()};session=null;matchSession=null;state.lastRound=done;save();setPage('result');
+  function showToast(message) {
+    const node = $('#toast');
+    if (!node) return;
+    node.textContent = message;
+    node.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove('show'), 2600);
   }
-  function renderResult(){
-    const result=state.lastRound||{good:0,bad:0,total:0,title:'Занятие',errors:[]};const pct=result.total?Math.round(result.good/result.total*100):0;
-    let errors=result.errors.map(id=>itemById.get(id)).filter(Boolean);
-    return '<section class="result-card"><div class="result-score">'+pct+'%</div><h2>'+(pct>=90?'Отличная работа':pct>=75?'Очень хорошо':pct>=60?'Хороший прогресс':'Повторим ещё раз')+'</h2><p class="subtle">'+esc(result.title)+' завершён</p><div class="result-stats"><div><b>'+result.good+'</b><small>правильно</small></div><div><b>'+result.bad+'</b><small>ошибок</small></div><div><b>'+learnedCount()+'</b><small>выучено</small></div></div><div class="btn-row"><button class="btn" data-open="home">Главная</button><button class="btn secondary" data-repeat-errors="1" '+(errors.length?'':'disabled')+'>Повторить ошибки</button></div></section>'+(errors.length?'<div class="section-head"><h2>Ошибки этого раунда</h2></div>'+errors.map(item=>wordCard(item,true)).join(''):'<div class="hint" style="margin-top:12px">Ошибок в раунде нет.</div>');
+  function toast(message) { showToast(message); }
+  function setConnection() {
+    const badge = $('#connectionState'), label = $('#connectionLabel');
+    if (!badge || !label) return;
+    const online = navigator.onLine;
+    badge.classList.toggle('online', online);
+    label.textContent = t(online ? 'online' : 'offline');
   }
-  function wordCard(item,showMistake){const source=state.settings.source,target=state.settings.target,pict=state.settings.answerStyle!=='translation';return '<div class="word-card">'+(pict?iconFor(item):'')+'<div class="'+langClass(source)+'" data-speak-id="'+item.id+'" data-speak-lang="'+source+'">'+esc(textFor(item,source))+' 🔊</div>'+(pronunciation(item)?'<small class="word-pron">'+esc(pronunciation(item))+'</small>':'')+'<b class="'+langClass(target)+'">'+esc(textFor(item,target))+'</b><small>'+esc(languageName(source))+' → '+esc(languageName(target))+'</small>'+(pict?'<a class="picture-credit hide" data-image-credit-id="'+item.id+'" target="_blank" rel="noopener"></a>':'')+(showMistake?'<span class="error-badge">'+uiText('Ошибок:')+' '+rec(item.id).w+'</span>':'')+'</div>'}
-  function renderErrors(){const errors=errorItems().filter(hasPair);if(!errors.length)return '<div class="section-head"><h2>Ошибки</h2></div><div class="empty"><b>Пока всё спокойно 🌱</b>Ошибки появятся здесь, если ответить неверно.</div>';return '<div class="section-head"><h2>Ошибки</h2><span class="counter-chip">'+errors.length+' '+uiText('слов')+'</span></div><div class="btn-row"><button class="btn" data-error-mode="quiz">Quiz ошибок</button><button class="btn secondary" data-error-mode="listen">Слушать ошибки</button></div><div class="card-list">'+errors.map(item=>'<div class="error-row"><div class="error-main"><div class="error-prompt '+langClass(state.settings.source)+'" data-speak-id="'+item.id+'" data-speak-lang="'+state.settings.source+'">'+esc(textFor(item,state.settings.source))+' 🔊</div><div class="error-translation '+langClass(state.settings.target)+'">'+esc(textFor(item,state.settings.target))+'</div><div class="error-pron">'+esc(languageName(state.settings.source))+' → '+esc(languageName(state.settings.target))+'</div></div><span class="error-badge">'+uiText('Ошибок:')+' '+rec(item.id).w+'</span></div>').join('')+'</div>'}
-  function renderStats(){
-    const pct=state.answered?Math.round(state.correct/state.answered*100):0;const learned=DATA.filter(item=>rec(item.id).learned);
-    return '<div class="section-head"><h2>Прогресс</h2><span class="counter-chip">'+esc(pairDescription())+'</span></div><section class="setup-card"><div class="stat-strip" style="grid-template-columns:repeat(2,1fr)"><div class="stat" style="background:#e8f3e9;color:#203528;border-color:#b8d8bf"><b>'+state.answered+'</b><span>ответов</span></div><div class="stat" style="background:#e8f3e9;color:#203528;border-color:#b8d8bf"><b>'+pct+'%</b><span>точность</span></div><div class="stat" style="background:#e8f3e9;color:#203528;border-color:#b8d8bf"><b>'+learned.length+'</b><span>выучено</span></div><div class="stat" style="background:#e8f3e9;color:#203528;border-color:#b8d8bf"><b>'+errorItems().length+'</b><span>ошибок</span></div></div><p style="margin-top:13px">Результаты хранятся на этом устройстве в браузере. Текущая версия переносит найденные карточки прогресса из прежнего ключа.</p></section><div class="section-head"><h2>Выученные карточки</h2></div>'+(learned.length?'<div class="card-list">'+learned.slice(0,50).map(item=>wordCard(item,false)).join('')+'</div>':'<div class="empty"><b>Пока ни одной</b>Карточка считается выученной после двух верных ответов подряд.</div>');
+  function fillControls() {
+    const from = $('#sourceLanguage'), to = $('#targetLanguage');
+    if (!from || !to) return;
+    from.innerHTML = LANGUAGE_ORDER.map(code => '<option value="' + code + '">' + esc(languageName(code)) + '</option>').join('');
+    to.innerHTML = LANGUAGE_ORDER.map(code => '<option value="' + code + '">' + esc(languageName(code)) + '</option>').join('');
+    const style = $('#answerStyle');
+    style.options[0].text = t('translation'); style.options[1].text = t('pictures'); style.options[2].text = t('both');
+    from.value = state.settings.source; to.value = state.settings.target; style.value = state.settings.answerStyle;
+    $('#speechRate').value = String(state.settings.rate);
+    applyStaticUi();
+    updateStats();
   }
-  function render(){
-    const content=$('#content');if(!content)return;
-    const views={home:renderHome,quizSetup:renderQuizSetup,dictSetup:renderDictionarySetup,pictureSetup:renderPictureSetup,listenSetup:renderListenSetup,matchSetup:renderMatchSetup,session:renderSession,result:renderResult,errors:renderErrors,stats:renderStats,more:renderMore,match:renderMatch};
-    content.innerHTML=(views[page]||renderHome)();updateStats();hydrateImages(content);
-    document.querySelectorAll('#bottomNav button').forEach(button=>button.classList.toggle('active',button.dataset.page===navTarget(page)));
+  function updateStats() {
+    if (!state || !DATA.length) return;
+    const pool = pairPool();
+    const note = $('#pairNote');
+    if (note) note.textContent = t('available') + ': ' + pool.length + ' ' + t('cardsInPair') +
+      ' · ' + pairLabel() + ' · ' + t('answerModeNote');
+    const rate = $('#rateLabel');
+    if (rate) rate.textContent = Number(state.settings.rate).toFixed(2) + '×';
   }
-  function renderSessionAndSpeakBatch(){render();const token=++speechBatch;const words=matchSession.left.map(id=>itemById.get(id)).filter(Boolean);let pos=0;const speakNext=()=>{if(token!==speechBatch||!matchSession||pos>=words.length)return;speakCard(words[pos++],speakNext)};speakNext()}
-  function matchAnswerMarkup(item){
-    const style=state.settings.answerStyle;
-    if(style==='picture')return iconFor(item);
-    if(style==='both')return iconFor(item)+'<span>'+esc(answerText(item))+'</span>';
-    return esc(answerText(item));
+  function setPage(next) {
+    page = next;
+    document.body.classList.toggle('home-page', page === 'home');
+    render();
+    document.querySelectorAll('#bottomNav button').forEach(button => button.classList.toggle('active', button.dataset.page === navTarget(next)));
+    if (window.scrollTo) window.scrollTo({top:0,behavior:'smooth'});
   }
-  function renderMatch(){
-    if(!matchSession)return '<div class="empty"><b>Matching не запущен</b></div>';
-    const s=matchSession;
-    return '<section class="quiz-card"><div class="quiz-top"><span>Matching · раунд '+s.round+' / 5 · найдено '+s.totalDone+' / 25</span><span class="counter-chip">5 × 5</span></div><p class="tiny">Слева нажмите исходную фразу и послушайте её, затем нажмите перевод или картинку справа. Нажмите фразу слева ещё раз, чтобы повторить.</p><div class="match-grid"><div class="match-col" id="matchLeft">'+s.left.map((id,index)=>{const item=itemById.get(id);const cls=s.matched.has(id)?'good':s.selected===id?'selected':'';return '<button class="match-tile '+(langClass(state.settings.source)==='arabic'?'arabic ':'')+cls+'" data-match-left="'+id+'" '+(s.matched.has(id)?'disabled':'')+'>'+esc(promptText(item))+'</button>'}).join('')+'</div><div class="match-col" id="matchRight">'+s.right.map((id,index)=>{const item=itemById.get(id);const cls=s.rightMatched.has(id)?'good':s.rightSelected===id?'selected':'';const pict=state.settings.answerStyle!=='translation';return '<div class="match-answer-wrap"><button class="match-tile '+(langClass(state.settings.target)==='arabic'?'answer-ar ':'')+cls+'" data-match-right="'+id+'" '+(s.rightMatched.has(id)?'disabled':'')+'>'+matchAnswerMarkup(item)+'</button>'+(pict?'<a class="picture-credit hide" data-image-credit-id="'+item.id+'" target="_blank" rel="noopener"></a>':'')+'</div>'}).join('')+'</div></div>'+ (s.lastResult?'<div class="feedback '+(s.lastResult==='good'?'good':'bad')+'">'+(s.lastResult==='good'?'✓ Пара совпала':'✕ Это другая пара. Попробуйте ещё раз.')+'</div>':'')+'<div class="question-actions"><button class="btn secondary" data-repeat-match="1">🔊 Произнести фразы ещё раз</button></div></section>';
+  function navTarget(current) {
+    if (current === 'session') return session && ['dict','picture'].includes(session.kind) ? 'dictSetup' : 'quizSetup';
+    if (current === 'match') return 'matchSetup';
+    if (current === 'errors' || current === 'stats' || current === 'sources') return 'more';
+    if (current === 'listenSetup') return 'quizSetup';
+    return current;
   }
-  function beginMatch(pool){
-    if(pool.length<5){toast('Для Matching нужно хотя бы 5 карточек');return}
-    const chosen=shuffle(pool).slice(0,25);matchSession={pool:pool,round:1,totalDone:0,totalWrong:0,left:[],right:[],matched:new Set(),rightMatched:new Set(),selected:null,rightSelected:null,busy:false,lastResult:''};
-    matchSession.groups=[];for(let i=0;i<chosen.length;i+=5)matchSession.groups.push(chosen.slice(i,i+5).map(item=>item.id));
-    page='match';loadMatchGroup(true);
+  function statsMarkup() {
+    const pool = pairPool();
+    const accuracy = state.answered ? Math.round(state.correct / state.answered * 100) : 0;
+    return '<div class="stat-strip"><div class="stat"><b>' + pool.length + '</b><span>' + t('cardsInPair') + '</span></div>' +
+      '<div class="stat"><b>' + learnedCount() + '</b><span>' + t('learned') + '</span></div>' +
+      '<div class="stat"><b>' + accuracy + '%</b><span>' + t('accuracy') + '</span></div></div>';
   }
-  function loadMatchGroup(announce){
-    if(!matchSession)return;const s=matchSession;
-    if(s.round>5){const errors=s.errors||[];lastErrors=Array.from(new Set(errors));state.lastRound={good:s.totalDone,bad:s.totalWrong,total:s.totalDone+s.totalWrong,title:'Matching 5×5',errors:lastErrors};save();matchSession=null;setPage('result');return}
-    const ids=s.groups[s.round-1]||[];s.left=shuffle(ids);s.right=shuffle(ids);s.matched=new Set();s.rightMatched=new Set();s.selected=null;s.rightSelected=null;s.busy=false;s.lastResult='';
-    if(announce)renderSessionAndSpeakBatch();else render();
+  function modeCard(icon, title, detail, pageName) {
+    return '<button class="mode-card" data-open="' + pageName + '"><span class="mode-icon">' + icon +
+      '</span><strong>' + title + '</strong><small>' + detail + '</small></button>';
   }
-  function chooseMatchLeft(id){
-    if(!matchSession||matchSession.busy||matchSession.matched.has(id))return;
-    matchSession.selected=id;matchSession.lastResult='';speakCard(itemById.get(id));render();if(matchSession.rightSelected!=null)checkMatch();
+  function offlineSection() {
+    return '<section class="offline-card"><div><b>' + t('offlineCacheStatus') + '</b><p id="offlineCacheDetails">' + cacheMessage() +
+      '</p></div><button class="btn secondary" type="button" data-cache-images>' + t('cacheButton') + '</button>' +
+      '<div class="offline-cache-track wide"><i id="offlineCacheBarBottom"></i></div></section>';
   }
-  function chooseMatchRight(id){if(!matchSession||matchSession.busy||matchSession.rightMatched.has(id))return;matchSession.rightSelected=id;render();if(matchSession.selected!=null)checkMatch()}
-  function checkMatch(){
-    const s=matchSession;if(!s||s.busy||s.selected==null||s.rightSelected==null)return;
-    const source=s.selected,target=s.rightSelected;s.busy=true;
-    if(source===target){s.matched.add(source);s.rightMatched.add(target);s.totalDone++;record(source,true,'match');s.lastResult='good'}else{s.totalWrong++;(s.errors||(s.errors=[])).push(source);record(source,false,'match');s.lastResult='bad'}
-    render();setTimeout(()=>{if(!matchSession)return;const live=matchSession;live.selected=null;live.rightSelected=null;live.busy=false;if(live.matched.size===5){live.round++;loadMatchGroup(live.round<=5)}else{live.lastResult='';render()}},source===target?420:670);
+  function renderHome() {
+    const errors = errorItems().length;
+    const accuracy = state.answered ? Math.round(state.correct / state.answered * 100) : 0;
+    return '<section class="home-hero"><h1>' + t('learnAtPace') + '</h1><p>' + esc(pairLabel()) + ' · ' + t('pairHelp') + '</p>' +
+      '<div class="stat-strip"><div class="stat"><b>' + pairPool().length + '</b><span>' + t('cardsInPair') + '</span></div>' +
+      '<div class="stat"><b>' + learnedCount() + '</b><span>' + t('learned') + '</span></div>' +
+      '<div class="stat"><b>' + accuracy + '%</b><span>' + t('accuracy') + '</span></div></div></section>' +
+      '<div class="section-head"><h2>' + t('chooseActivity') + '</h2></div><div class="mode-grid">' +
+      modeCard('🎧', t('quiz'), t('quizDescription'), 'quizSetup') +
+      modeCard('⚡', t('quick'), t('quickDescription'), 'dictSetup') +
+      modeCard('🖼️', t('pictureDictionary'), t('pictureDescription'), 'pictureSetup') +
+      modeCard('🔊', t('listening'), t('listeningDescription'), 'listenSetup') +
+      modeCard('🧩', t('matching'), t('matchingDescription'), 'matchSetup') +
+      modeCard('📝', t('errors') + ' · ' + errors, t('errorsDescription'), 'errors') +
+      modeCard('📈', t('progress'), t('progressDescription'), 'stats') + '</div>' +
+      '<div class="note-box" style="margin-top:12px"><b>' + t('available') + ': ' + DATA.length + ' ' + t('loaded') + '.</b> ' + t('allTranslations') + '</div>' +
+      offlineSection() +
+      '<div class="home-links"><a class="telegram-link" href="https://t.me/duov3" target="_blank" rel="noopener">' + t('contact') + ' · t.me/duov3</a></div>' +
+      '<div class="home-credit">' + t('special') + '</div>';
   }
-  function startMatchFromErrors(){const errors=compatibleErrors();if(errors.length<5){toast('Для этой языковой пары нужно не меньше пяти ошибок');return}beginMatch(errors)}
+  function makeQuizDeck(pool, count, index) {
+    if (!pool.length) return [];
+    const ordered = seededShuffle(pool.slice().sort((a,b) => a.id.localeCompare(b.id)), 82453 + index * 997);
+    const start = (Math.max(0, index - 1) * count) % ordered.length;
+    return Array.from({length:Math.min(count,ordered.length)}, (_,i) => ordered[(start + i) % ordered.length]);
+  }
+  function makeQuickDecks() {
+    const pool = pairPool().slice().sort((a,b) => a.id.localeCompare(b.id));
+    if (!pool.length) return [];
+    const decks = [];
+    const firstTen = seededShuffle(pool, 82453);
+    for (let i = 0; i < 10; i++) decks.push(firstTen.slice(i * 100, (i + 1) * 100));
+    for (let i = 10; i < 40; i++) {
+      const sample = seededShuffle(pool, 91973 + i * 101).slice(0, Math.min(100, pool.length));
+      decks.push(sample);
+    }
+    return decks;
+  }
+  function renderQuizSetup() {
+    const pool = pairPool();
+    if (!pool.length) return emptyMarkup(t('noCards'), t('chooseLanguages'));
+    return '<section class="setup-card"><h2>' + t('quizSetup') + '</h2><p>' + esc(pairLabel()) + ' · ' + t('quizDescription') + '.</p>' +
+      '<div class="deck-list">' + Array.from({length:40}, (_,i) => '<button class="deck-button" data-start-quiz="' + i + '"><b>' + t('variant') + ' ' + (i+1) +
+      '</b><small>' + Math.min(50,pool.length) + ' ' + t('questions') + '</small></button>').join('') + '</div>' +
+      '<button class="btn secondary full" data-random-quiz="1" style="margin-top:10px">' + t('random50') + '</button></section>';
+  }
+  function renderDictionarySetup(isPicture) {
+    const pool = pairPool(), decks = makeQuickDecks();
+    if (!pool.length) return emptyMarkup(t('noCards'), t('chooseLanguages'));
+    const title = isPicture ? t('pictureSetup') : t('dictionarySetup');
+    const kind = isPicture ? 'picture' : 'dict';
+    return '<section class="setup-card"><h2>' + title + '</h2><p>' + esc(pairLabel()) + ' · ' + (isPicture ? t('pictureDescription') : t('quickDescription')) + '</p>' +
+      '<div class="hint">' + t('dictionaryCount') + ': <b>' + pool.length + ' ' + t('distinctCards') + '</b>. ' + t('chooseDeck') +
+      '<br>' + t('repeatedNote') + '</div><div class="deck-list" style="margin-top:11px">' +
+      decks.map((items,i) => '<button class="deck-button" data-start-' + kind + '="' + i + '"><b>' + t('variant') + ' ' + (i+1) + '</b><small>' +
+        items.length + ' ' + t('cards') + (i >= 10 ? ' · ' + t('review') : '') + '</small></button>').join('') + '</div></section>';
+  }
+  function renderListenSetup() {
+    return '<section class="setup-card"><h2>' + t('listening') + '</h2><p>' + t('listenFirst') + ': <b>' + esc(languageName(state.settings.source)) +
+      '</b>. ' + t('correct') + '</p><div class="hint">' + t('dictionaryCount') + ': ' + pairPool().length + '</div>' +
+      '<button class="btn full" data-start-listen="1" style="margin-top:14px">' + t('startListening') + '</button>' +
+      '<button class="btn secondary full" data-listen-errors="1" style="margin-top:8px">' + t('listenMistakes') + '</button></section>';
+  }
+  function renderMatchSetup() {
+    return '<section class="setup-card"><h2>' + t('matching') + '</h2><p>' + t('matchingDescription') + ' ' + t('chooseLeft') + '</p>' +
+      '<div class="hint">' + esc(pairLabel()) + ' · ' + t('answerStyle') + ': ' + esc(t(state.settings.answerStyle === 'picture' ? 'pictures' : state.settings.answerStyle)) + '.</div>' +
+      '<button class="btn full" data-start-match="1" style="margin-top:14px">' + t('startMatching') + '</button>' +
+      '<button class="btn secondary full" data-match-errors="1" style="margin-top:8px">' + t('startErrorsMatching') + '</button></section>';
+  }
+  function emptyMarkup(title, message) {
+    return '<div class="empty"><b>' + esc(title) + '</b>' + esc(message) + '</div>';
+  }
+  function choicesFor(item, count) {
+    const pool = shuffle(pairPool().filter(candidate => candidate.id !== item.id));
+    const seen = new Set([normalizeText(targetText(item))]), result = [];
+    for (const candidate of pool) {
+      const key = normalizeText(targetText(candidate));
+      if (!key || seen.has(key)) continue;
+      seen.add(key); result.push(candidate);
+      if (result.length >= count - 1) break;
+    }
+    return shuffle([item].concat(result));
+  }
+  function promptMarkup(item, quickMode) {
+    const lang = state.settings.source;
+    return '<button class="question-box" type="button" data-repeat="1"><span class="question-label">' + esc(languageName(lang)) + ' · ' +
+      t('pronunciationHint') + '</span><span class="question-main ' + languageClass(lang) + '" data-keep-language>' + esc(sourceText(item)) +
+      '</span><span class="listen-tip">' + t(quickMode ? 'quickListenHint' : 'listenFirst') + '</span></button>';
+  }
+  function errorDetails(item) {
+    return '<div class="error-box"><h3>✕ ' + t('errors') + '</h3>' +
+      '<div class="error-parts"><div class="error-part"><small>' + esc(languageName(state.settings.source)) + '</small>' +
+      '<span class="error-source ' + languageClass(state.settings.source) + '" data-keep-language data-speak-id="' + esc(item.id) + '" data-speak-lang="' + esc(state.settings.source) + '">' + esc(sourceText(item)) + ' 🔊</span></div>' +
+      '<div class="error-part"><small>' + esc(languageName(state.settings.target)) + '</small><span class="error-target ' + languageClass(state.settings.target) + '" data-keep-language>' +
+      esc(targetText(item)) + '</span></div></div></div>';
+  }
+  function renderSession() {
+    if (!session) return emptyMarkup(t('sessionDone'), t('home'));
+    const item = session.items[session.pos];
+    if (!item) return renderResult();
+    const total = session.items.length, percent = Math.round((session.pos / total) * 100);
+    const selected = session.selected;
+    if (session.kind === 'dict' || session.kind === 'picture') {
+      return '<section class="quiz-card dictionary-card"><div class="quiz-top"><span>' + esc(sessionTitle(session)) + ' · ' +
+        (session.pos+1) + ' / ' + total + '</span><span class="progress-track"><i style="width:' + percent + '%"></i></span></div>' +
+        promptMarkup(item, true) + '<div class="answer-title">' + t('answer') + '</div>' +
+        '<button type="button" class="quick-answer-card answer-reveal good" data-quick-continue="1" aria-label="' + esc(t('answer') + ': ' + targetText(item) + '. ' + t('next')) + '">' +
+        (state.settings.answerStyle === 'translation' ? '<b class="word-target ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</b>' :
+          (state.settings.answerStyle === 'picture' ? itemImage(item) : itemImage(item) + '<b class="word-target ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</b>')) +
+        '<small>' + esc(languageName(state.settings.target)) + '</small></button></section>';
+    }
+    const choices = session.currentChoices || (session.currentChoices = choicesFor(item, 4));
+    let feedback = '';
+    if (selected != null) {
+      if (session.lastCorrect) feedback = '<div class="feedback good">' + t('correct') + '</div>';
+      else feedback = '<div class="feedback bad">' + t('wrong') + '</div>' + errorDetails(item);
+    }
+    const choiceMarkup = choices.map(option => {
+      let status = '';
+      if (selected != null) {
+        if (option.id === selected) status = session.lastCorrect ? 'correct' : 'wrong';
+        else if (!session.lastCorrect && option.id === item.id) status = 'correct';
+        else status = 'muted';
+      }
+      const picture = state.settings.answerStyle !== 'translation';
+      return '<button type="button" class="choice ' + (picture ? 'picture-choice ' : '') +
+        (languageClass(state.settings.target) ? 'answer-ar ' : '') + status + '" data-answer="' + esc(option.id) + '" ' +
+        (selected != null ? 'disabled' : '') + '>' + selectedAnswer(option) + '</button>';
+    }).join('');
+    return '<section class="quiz-card"><div class="quiz-top"><span>' + esc(sessionTitle(session)) + ' · ' +
+      (session.pos+1) + ' / ' + total + '</span><span class="progress-track"><i style="width:' + percent + '%"></i></span></div>' +
+      promptMarkup(item, false) + '<div class="answer-title">' + t('chooseCorrect') + '</div><div class="choices">' + choiceMarkup + '</div>' +
+      feedback + '<div class="question-actions"><button class="btn secondary" data-repeat="1">🔊 ' + t('repeat') + '</button>' +
+      (selected != null && !session.lastCorrect ? '<button class="btn" data-next="1">' + t('next') + '</button>' : '') + '</div></section>';
+  }
+  function startSession(items, kind, deckNumber) {
+    if (!items || !items.length) { toast(t('noCards')); return; }
+    if (session && session.advanceTimer) clearTimeout(session.advanceTimer);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    session = {items:items.slice(),kind:kind || 'quiz',deckNumber:deckNumber || 0,pos:0,good:0,bad:0,errors:[],selected:null,lastCorrect:false,currentChoices:null,advanceTimer:null};
+    matchSession = null;
+    page = 'session';
+    render();
+    speakCard(session.items[0]);
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function handleAnswer(id) {
+    if (!session || session.selected != null) return;
+    const item = session.items[session.pos];
+    const correct = id === item.id;
+    session.selected = id;
+    session.lastCorrect = correct;
+    if (correct) { session.good++; record(item.id,true,session.kind); }
+    else { session.bad++; session.errors.push(item.id); record(item.id,false,session.kind); }
+    render();
+    if (correct) session.advanceTimer = setTimeout(advanceSession, 420);
+  }
+  function advanceSession() {
+    if (!session) return;
+    clearTimeout(session.advanceTimer);
+    if (session.pos + 1 >= session.items.length) { finishSession(); return; }
+    session.pos++; session.selected = null; session.lastCorrect = false; session.currentChoices = null;
+    render();
+    speakCard(session.items[session.pos]);
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function finishSession() {
+    if (!session) return;
+    lastErrors = Array.from(new Set(session.errors));
+    state.lastRound = {
+      good:session.good,bad:session.bad,total:session.good + session.bad,
+      kind:session.kind,deckNumber:session.deckNumber,errors:lastErrors.slice()
+    };
+    session = null; matchSession = null; save(); setPage('result');
+  }
+  function renderResult() {
+    const result = state.lastRound || {good:0,bad:0,total:0,errors:[]};
+    const percent = result.total ? Math.round(result.good / result.total * 100) : 0;
+    const items = (result.errors || []).map(id => itemById.get(id)).filter(Boolean);
+    return '<section class="result-card"><div class="result-score">' + percent + '%</div><h2>' + t('sessionDone') + '</h2>' +
+      '<div class="result-stats"><div><b>' + result.good + '</b><small>' + t('correctAnswers') + '</small></div>' +
+      '<div><b>' + result.bad + '</b><small>' + t('mistakes') + '</small></div><div><b>' + learnedCount() + '</b><small>' + t('learned') + '</small></div></div>' +
+      '<div class="btn-row"><button class="btn" data-open="home">' + t('home') + '</button>' +
+      '<button class="btn secondary" data-repeat-errors="1" ' + (items.length ? '' : 'disabled') + '>' + t('repeatMistakes') + '</button></div></section>' +
+      (items.length ? '<div class="section-head"><h2>' + t('mistakes') + '</h2></div><div class="card-list">' + items.map(item => translatedWordCard(item,state.settings.answerStyle !== 'translation')).join('') + '</div>' :
+        '<div class="hint" style="margin-top:12px">' + t('noMistakesRound') + '</div>');
+  }
+  function renderErrors() {
+    const errors = compatibleErrors();
+    if (!errors.length) return '<div class="section-head"><h2>' + t('errors') + '</h2></div>' + emptyMarkup(t('noMistakes'), t('mistakesHelp'));
+    return '<div class="section-head"><h2>' + t('errors') + '</h2><span class="counter-chip">' + errors.length + ' ' + t('cards') + '</span></div>' +
+      '<div class="btn-row"><button class="btn" data-error-mode="quiz">' + t('quizMistakes') + '</button><button class="btn secondary" data-error-mode="listen">' +
+      t('listenMistakes') + '</button></div><div class="card-list">' + errors.slice(0,150).map(item =>
+        '<article class="error-row">' + itemImage(item) + '<div class="error-main"><button class="error-prompt ' + languageClass(state.settings.source) +
+        '" data-keep-language data-speak-id="' + esc(item.id) + '" data-speak-lang="' + esc(state.settings.source) + '">' + esc(sourceText(item)) + ' 🔊</button>' +
+        '<div class="error-translation ' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</div>' +
+        '<div class="error-pron">' + esc(languageName(state.settings.source)) + ' → ' + esc(languageName(state.settings.target)) + '</div></div>' +
+        '<span class="error-badge">' + esc(t('errors')) + ': ' + recordFor(item.id).w + '</span></article>').join('') + '</div>';
+  }
+  function renderStats() {
+    const accuracy = state.answered ? Math.round(state.correct / state.answered * 100) : 0;
+    const learned = DATA.filter(item => recordFor(item.id).learned);
+    return '<div class="section-head"><h2>' + t('progress') + '</h2><span class="counter-chip">' + esc(pairLabel()) + '</span></div>' +
+      '<section class="setup-card"><div class="stat-strip stat-strip-light"><div class="stat"><b>' + state.answered + '</b><span>' + t('answers') + '</span></div>' +
+      '<div class="stat"><b>' + accuracy + '%</b><span>' + t('accuracyLabel') + '</span></div><div class="stat"><b>' + learned.length + '</b><span>' + t('learned') + '</span></div></div>' +
+      '<p>' + t('localStorage') + '</p><p>' + t('learnedRule') + '</p></section><div class="section-head"><h2>' + t('learnedCards') + '</h2></div>' +
+      (learned.length ? '<div class="card-list">' + learned.slice(0,100).map(item => translatedWordCard(item,state.settings.answerStyle !== 'translation')).join('') + '</div>' : emptyMarkup(t('learnedCards'),'—'));
+  }
+  function renderSources() {
+    return '<section class="setup-card"><h2>' + t('sources') + '</h2><p>' + t('sourceNote') + '</p>' +
+      '<p>' + t('allTranslations') + '</p><p>' + t('speechNote') + '</p><p><a href="./content/SOURCES_AND_REUSE.md" target="_blank" rel="noopener">' +
+      t('openSource') + '</a></p></section>';
+  }
+  function renderMore() {
+    return '<div class="section-head"><h2>' + t('more') + '</h2><p>' + esc(pairLabel()) + '</p></div>' +
+      '<div class="more-grid"><button class="more-card" data-open="errors"><span>📝</span>' + t('errors') + '<small>' + errorItems().length + ' ' + t('cards') + '</small></button>' +
+      '<button class="more-card" data-open="stats"><span>📈</span>' + t('progress') + '<small>' + state.answered + ' ' + t('answers') + '</small></button>' +
+      '<button class="more-card" data-open="sources"><span>ⓘ</span>' + t('sources') + '<small>' + t('sourceNote') + '</small></button></div>' +
+      offlineSection() + '<section class="setup-card"><h2>' + t('speechNote').split('.')[0] + '</h2><p>' + t('speechNote') + '</p>' +
+      '<button class="btn secondary full" data-speech-test="1">' + t('repeat') + '</button></section>' +
+      '<section class="setup-card"><button class="btn warn full" data-clear-progress="1">' + t('resetProgress') + '</button></section>';
+  }
+  function renderSessionAndSpeakBatch() {
+    render();
+    if (!matchSession) return;
+    const token = matchSession.speechToken = (matchSession.speechToken || 0) + 1;
+    const ids = matchSession.left.slice();
+    let index = 0;
+    const next = () => {
+      if (!matchSession || matchSession.speechToken !== token || index >= ids.length) return;
+      const item = itemById.get(ids[index++]);
+      speakCard(item,next);
+    };
+    next();
+  }
+  function matchAnswer(item) {
+    if (state.settings.answerStyle === 'picture') return answerPicture(item,false);
+    if (state.settings.answerStyle === 'both') return answerPicture(item,true);
+    return '<span class="' + languageClass(state.settings.target) + '" data-keep-language>' + esc(targetText(item)) + '</span>';
+  }
+  function renderMatch() {
+    if (!matchSession) return emptyMarkup(t('matching'), t('home'));
+    const active = matchSession;
+    const right = active.right.map(id => {
+      const item = itemById.get(id);
+      const status = active.rightMatched.has(id) ? 'good' : active.rightSelected === id ? 'selected' : '';
+      return '<button type="button" class="match-tile ' + (languageClass(state.settings.target) ? 'answer-ar ' : '') + status +
+        '" data-match-right="' + esc(id) + '" ' + (active.rightMatched.has(id) ? 'disabled' : '') + '>' + matchAnswer(item) + '</button>';
+    }).join('');
+    const left = active.left.map(id => {
+      const item = itemById.get(id);
+      const status = active.matched.has(id) ? 'good' : active.selected === id ? 'selected' : '';
+      return '<button type="button" class="match-tile ' + (languageClass(state.settings.source) ? 'arabic ' : '') + status +
+        '" data-match-left="' + esc(id) + '" ' + (active.matched.has(id) ? 'disabled' : '') + '>' +
+        '<span data-keep-language>' + esc(sourceText(item)) + '</span></button>';
+    }).join('');
+    const feedback = active.lastResult ? '<div class="feedback ' + (active.lastResult === 'good' ? 'good' : 'bad') + '">' +
+      t(active.lastResult === 'good' ? 'pairFound' : 'pairWrong') + '</div>' : '';
+    return '<section class="quiz-card"><div class="quiz-top"><span>' + t('matching') + ' · ' + t('round') + ' ' + active.round + ' / 5 · ' +
+      active.totalDone + ' ' + t('found') + ' / 25</span><span class="counter-chip">5 × 5</span></div><p class="tiny">' +
+      t('chooseLeft') + '</p><div class="match-grid"><div class="match-col" id="matchLeft">' + left + '</div><div class="match-col" id="matchRight">' + right +
+      '</div></div>' + feedback + '<div class="question-actions"><button class="btn secondary" data-repeat-match="1">🔊 ' + t('repeat') +
+      '</button></div></section>';
+  }
+  function beginMatch(pool) {
+    if (pool.length < 5) { toast(t('matchingNeedsFive')); return; }
+    const chosen = shuffle(pool).slice(0,25);
+    matchSession = {round:1,totalDone:0,totalWrong:0,groups:[],left:[],right:[],matched:new Set(),rightMatched:new Set(),selected:null,rightSelected:null,busy:false,lastResult:'',errors:[]};
+    for (let i = 0; i < chosen.length; i += 5) matchSession.groups.push(chosen.slice(i,i+5).map(item => item.id));
+    page = 'match';
+    loadMatchGroup(true);
+  }
+  function loadMatchGroup(announce) {
+    if (!matchSession) return;
+    if (matchSession.round > 5) {
+      lastErrors = Array.from(new Set(matchSession.errors));
+      state.lastRound = {good:matchSession.totalDone,bad:matchSession.totalWrong,total:matchSession.totalDone+matchSession.totalWrong,kind:'match',errors:lastErrors.slice()};
+      save(); matchSession = null; setPage('result'); return;
+    }
+    const ids = matchSession.groups[matchSession.round - 1] || [];
+    matchSession.left = shuffle(ids); matchSession.right = shuffle(ids);
+    matchSession.matched = new Set(); matchSession.rightMatched = new Set();
+    matchSession.selected = null; matchSession.rightSelected = null; matchSession.busy = false; matchSession.lastResult = '';
+    if (announce) renderSessionAndSpeakBatch(); else render();
+  }
+  function chooseMatchLeft(id) {
+    if (!matchSession || matchSession.busy || matchSession.matched.has(id)) return;
+    matchSession.selected = id; matchSession.lastResult = '';
+    speakCard(itemById.get(id));
+    render();
+    if (matchSession.rightSelected != null) checkMatch();
+  }
+  function chooseMatchRight(id) {
+    if (!matchSession || matchSession.busy || matchSession.rightMatched.has(id)) return;
+    matchSession.rightSelected = id; render();
+    if (matchSession.selected != null) checkMatch();
+  }
+  function checkMatch() {
+    const active = matchSession;
+    if (!active || active.busy || active.selected == null || active.rightSelected == null) return;
+    const left = active.selected, right = active.rightSelected;
+    active.busy = true;
+    if (left === right) {
+      active.matched.add(left); active.rightMatched.add(right); active.totalDone++; active.lastResult = 'good'; record(left,true,'match');
+    } else {
+      active.totalWrong++; active.errors.push(left); active.lastResult = 'bad'; record(left,false,'match');
+    }
+    render();
+    setTimeout(() => {
+      if (!matchSession) return;
+      const live = matchSession;
+      live.selected = null; live.rightSelected = null; live.busy = false;
+      if (live.matched.size === 5) { live.round++; loadMatchGroup(live.round <= 5); }
+      else { live.lastResult = ''; render(); }
+    }, left === right ? 360 : 650);
+  }
+  function getVoice(lang) {
+    if (!('speechSynthesis' in window)) return null;
+    if (!voices.length) voices = window.speechSynthesis.getVoices() || [];
+    const wanted = LANGS[lang].voice.toLowerCase();
+    return voices.find(voice => voice.lang.toLowerCase() === wanted) ||
+      voices.find(voice => voice.lang.toLowerCase().startsWith(wanted.split('-')[0])) || null;
+  }
+  function speakText(text, lang, done) {
+    if (!text || !('speechSynthesis' in window)) { if (done) done(); return; }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(String(text));
+      const voice = getVoice(lang);
+      utterance.lang = voice ? voice.lang : LANGS[lang].voice;
+      if (voice) utterance.voice = voice;
+      utterance.rate = Number(state.settings.rate) || 0.70;
+      utterance.pitch = 1; utterance.volume = 1;
+      utterance.onend = () => { if (done) done(); };
+      utterance.onerror = () => { if (done) done(); };
+      window.speechSynthesis.speak(utterance);
+    } catch (_) { if (done) done(); }
+  }
+  function speakCard(item, done) { if (item) speakText(sourceText(item),state.settings.source,done); else if (done) done(); }
+  function repeatCurrent() {
+    if (page === 'match' && matchSession && matchSession.selected != null) speakCard(itemById.get(matchSession.selected));
+    else if (session) speakCard(session.items[session.pos]);
+    else if (page === 'match' && matchSession) renderSessionAndSpeakBatch();
+    else if (page === 'more' && pairPool()[0]) speakCard(pairPool()[0]);
+  }
+  function handleSettingsChange() {
+    const source = $('#sourceLanguage').value, target = $('#targetLanguage').value;
+    if (source === target) { toast(t('languageMismatch')); fillControls(); return; }
+    const changed = source !== state.settings.source || target !== state.settings.target ||
+      $('#answerStyle').value !== state.settings.answerStyle;
+    state.settings.source = source; state.settings.target = target; state.settings.answerStyle = $('#answerStyle').value;
+    state.settings.rate = Number($('#speechRate').value) || 0.70;
+    if (changed && (session || matchSession)) {
+      if (session && session.advanceTimer) clearTimeout(session.advanceTimer);
+      session = null; matchSession = null;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      page = 'home'; toast(t('changeSetting'));
+    }
+    save(); fillControls(); render();
+  }
+  function openErrorMode(mode) {
+    const errors = compatibleErrors();
+    if (!errors.length) { toast(t('noPairErrors')); return; }
+    startSession(shuffle(errors).slice(0,50),mode === 'listen' ? 'listen' : 'errors',0);
+  }
+  function handleClick(event) {
+    const target = event.target.closest('button,[data-speak-id]');
+    if (!target) return;
+    if (target.dataset.uiLanguage) { setInterfaceLanguage(target.dataset.uiLanguage); return; }
+    if (target.dataset.home) { setPage('home'); return; }
+    if (target.dataset.page) { setPage(target.dataset.page); return; }
+    if (target.dataset.open) { setPage(target.dataset.open); return; }
+    if (target.dataset.startQuiz != null) {
+      const index = Number(target.dataset.startQuiz);
+      startSession(makeQuizDeck(pairPool(),50,index+1),'quiz',index+1); return;
+    }
+    if (target.dataset.randomQuiz) { startSession(shuffle(pairPool()).slice(0,50),'quiz',0); return; }
+    if (target.dataset.startDict != null) {
+      const index = Number(target.dataset.startDict); startSession(makeQuickDecks()[index] || [],'dict',index+1); return;
+    }
+    if (target.dataset.startPicture != null) {
+      const index = Number(target.dataset.startPicture); startSession(makeQuickDecks()[index] || [],'picture',index+1); return;
+    }
+    if (target.dataset.startListen) { startSession(shuffle(pairPool()).slice(0,50),'listen',0); return; }
+    if (target.dataset.listenErrors) { openErrorMode('listen'); return; }
+    if (target.dataset.startMatch) { beginMatch(pairPool()); return; }
+    if (target.dataset.matchErrors) {
+      const errors = compatibleErrors();
+      if (errors.length < 5) { toast(t('matchingNeedsFive')); return; }
+      beginMatch(errors); return;
+    }
+    if (target.dataset.answer != null) { handleAnswer(target.dataset.answer); return; }
+    if (target.dataset.quickContinue) {
+      if (!session || !['dict','picture'].includes(session.kind)) return;
+      const item = session.items[session.pos];
+      if (session.selected == null) {
+        session.selected = item.id; session.lastCorrect = true; session.good++;
+        record(item.id,true,session.kind);
+      }
+      advanceSession(); return;
+    }
+    if (target.dataset.next) { advanceSession(); return; }
+    if (target.dataset.repeat || target.id === 'audioRepeat') { repeatCurrent(); return; }
+    if (target.dataset.matchLeft != null) { chooseMatchLeft(target.dataset.matchLeft); return; }
+    if (target.dataset.matchRight != null) { chooseMatchRight(target.dataset.matchRight); return; }
+    if (target.dataset.repeatMatch) { renderSessionAndSpeakBatch(); return; }
+    if (target.dataset.errorMode) { openErrorMode(target.dataset.errorMode); return; }
+    if (target.dataset.repeatErrors) {
+      const errors = lastErrors.map(id => itemById.get(id)).filter(Boolean);
+      if (errors.length) startSession(shuffle(errors).slice(0,50),'errors',0); return;
+    }
+    if (target.dataset.speechTest) { if (pairPool()[0]) speakCard(pairPool()[0]); return; }
+    if (target.id === 'themeToggle') {
+      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+      applyStaticUi(); save(); render(); return;
+    }
+    if (target.dataset.cacheImages != null) { requestOfflineCache(); return; }
+    if (target.dataset.speakId != null) {
+      const item = itemById.get(target.dataset.speakId);
+      const lang = target.dataset.speakLang || state.settings.source;
+      if (item) speakText(displayText(item,lang),lang);
+      return;
+    }
+    if (target.dataset.clearProgress) {
+      if (window.confirm(t('resetConfirm'))) {
+        state = normalizeState({settings:state.settings});
+        save(); setPage('home'); toast(t('resetDone'));
+      }
+    }
+  }
+  function handleKeyboard(event) {
+    if (event.key === 'Enter' && event.target.matches('.question-box')) repeatCurrent();
+  }
+  function cacheMessage() {
+    if (cacheError) return t('cacheError');
+    if (cacheBusy) return t('caching') + ' · ' + cacheLoaded + ' / ' + cacheTotal;
+    if (cacheDone) return t('cacheReady') + ' · ' + cacheTotal + ' ' + t('imageCount');
+    return t('cachePending');
+  }
+  function updateCacheUi() {
+    const status = $('#offlineCacheLabel'), bar = $('#offlineCacheBar'), details = $('#offlineCacheDetails');
+    const percent = cacheTotal ? Math.min(100, Math.round(cacheLoaded / cacheTotal * 100)) : 0;
+    if (status) status.textContent = cacheDone ? t('offlineCacheStatus') + ' · ' + t('ready') :
+      cacheBusy ? t('offlineCacheStatus') + ' · ' + t('downloading') + ' ' + cacheLoaded + ' / ' + cacheTotal :
+      t('offlineCacheStatus') + ' · ' + t('notSaved');
+    if (bar) bar.style.width = percent + '%';
+    const bottom = $('#offlineCacheBarBottom');
+    if (bottom) bottom.style.width = percent + '%';
+    if (details) details.textContent = cacheMessage();
+  }
+  function requestOfflineCache() {
+    if (!navigator.onLine) { toast(t('cachePending')); return; }
+    const send = () => {
+      const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (controller) controller.postMessage({type:'CACHE_CONTENT'});
+      else if (navigator.serviceWorker) navigator.serviceWorker.ready.then(reg => {
+        const worker = reg.active || reg.waiting || reg.installing;
+        if (worker) worker.postMessage({type:'CACHE_CONTENT'});
+      });
+      cacheBusy = true; cacheError = false; updateCacheUi();
+    };
+    if (navigator.serviceWorker) send();
+    else toast(t('cacheError'));
+  }
+  function handleWorkerMessage(event) {
+    const msg = event.data || {};
+    if (msg.type === 'CACHE_PROGRESS') {
+      cacheBusy = true; cacheDone = false; cacheError = false;
+      cacheLoaded = Number(msg.done) || 0; cacheTotal = Number(msg.total) || 0; updateCacheUi();
+    } else if (msg.type === 'CACHE_COMPLETE') {
+      cacheBusy = false; cacheDone = true; cacheError = false;
+      cacheLoaded = Number(msg.done) || cacheTotal; cacheTotal = Number(msg.total) || cacheTotal; updateCacheUi();
+      toast(t('cacheReady'));
+    } else if (msg.type === 'CACHE_FAILED') {
+      cacheBusy = false; cacheError = true; cacheLoaded = Number(msg.done) || cacheLoaded;
+      cacheTotal = Number(msg.total) || cacheTotal; updateCacheUi();
+    } else if (msg.type === 'CACHE_STATUS') {
+      cacheDone = !!msg.complete; cacheBusy = !!msg.busy; cacheLoaded = Number(msg.done) || 0;
+      cacheTotal = Number(msg.total) || cacheTotal; updateCacheUi();
+    } else if (msg.type === 'CONTENT_UPDATE') toast(t('updateAvailable'));
+  }
+  function setupPwa() {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message',handleWorkerMessage);
+      navigator.serviceWorker.addEventListener('controllerchange',() => {
+        requestCacheStatus();
+        if (navigator.onLine) setTimeout(requestOfflineCache,1500);
+      });
+      navigator.serviceWorker.register('./service-worker.js').then(() => navigator.serviceWorker.ready).then(() => {
+        requestCacheStatus();
+        if (navigator.onLine) setTimeout(requestOfflineCache,1800);
+      }).catch(() => {});
+    }
+    if ('speechSynthesis' in window) {
+      voices = window.speechSynthesis.getVoices() || [];
+      window.speechSynthesis.onvoiceschanged = () => { voices = window.speechSynthesis.getVoices() || []; };
+    }
+    setConnection();
+    window.addEventListener('online',() => { setConnection(); requestOfflineCache(); });
+    window.addEventListener('offline',setConnection);
+  }
+  function requestCacheStatus() {
+    const controller = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (controller) controller.postMessage({type:'CACHE_STATUS'});
+  }
+  function boot(data) {
+    DATA = data;
+    itemById = new Map(DATA.map(item => [item.id,item]));
+    state = loadState();
+    fillControls();
+    document.addEventListener('click',handleClick);
+    document.addEventListener('keydown',handleKeyboard);
+    $('#sourceLanguage').addEventListener('change',handleSettingsChange);
+    $('#targetLanguage').addEventListener('change',handleSettingsChange);
+    $('#answerStyle').addEventListener('change',handleSettingsChange);
+    $('#speechRate').addEventListener('input',handleSettingsChange);
+    document.addEventListener('error',event => {
+      if (event.target && event.target.matches && event.target.matches('.local-card-image')) event.target.classList.add('image-load-error');
+    },true);
+    setupPwa();
+    setPage('home');
+  }
+  function render() {
+    const content = $('#content');
+    if (!content) return;
+    document.body.classList.toggle('home-page', page === 'home');
+    const views = {home:renderHome,quizSetup:renderQuizSetup,dictSetup:() => renderDictionarySetup(false),
+      pictureSetup:() => renderDictionarySetup(true),listenSetup:renderListenSetup,matchSetup:renderMatchSetup,
+      session:renderSession,result:renderResult,errors:renderErrors,stats:renderStats,more:renderMore,sources:renderSources,match:renderMatch};
+    content.innerHTML = (views[page] || renderHome)();
+    document.querySelectorAll('#bottomNav button').forEach(button => button.classList.toggle('active',button.dataset.page === navTarget(page)));
+    updateStats(); updateCacheUi();
+  }
 
-  function getVoice(lang){
-    if(!('speechSynthesis' in window))return null;
-    if(!voices.length)voices=window.speechSynthesis.getVoices()||[];
-    const prefix=LANGS[lang].voice.toLowerCase();
-    return voices.find(v=>v.lang.toLowerCase()===prefix)||voices.find(v=>v.lang.toLowerCase().startsWith(prefix.split('-')[0]))||null;
-  }
-  function speakText(text,lang,done){
-    if(!text||!('speechSynthesis' in window)){if(done)done();return}
-    try{
-      window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(String(text));const voice=getVoice(lang);if(voice){utterance.voice=voice;utterance.lang=voice.lang}else utterance.lang=LANGS[lang].voice;
-      utterance.rate=Number(state.settings.rate)||0.82;utterance.pitch=1;utterance.volume=1;
-      utterance.onend=()=>{if(done)done()};utterance.onerror=()=>{if(done)done()};window.speechSynthesis.speak(utterance);
-    }catch(_e){if(done)done()}
-  }
-  function speakCard(item,done){if(!item){if(done)done();return}if(!done)speechBatch++;speakText(audioText(item),state.settings.source,done)}
-  function repeatCurrent(){const item=page==='match'&&matchSession&&matchSession.selected!=null?itemById.get(matchSession.selected):currentSessionCard();if(item)speakCard(item);else if(page==='match'&&matchSession)renderSessionAndSpeakBatch();else toast('Сначала откройте карточку')}
-
-  function handleSettingsChange(){
-    const oldSource=state.settings.source,oldTarget=state.settings.target,oldStyle=state.settings.answerStyle;
-    state.settings.source=$('#sourceLanguage').value;state.settings.target=$('#targetLanguage').value;
-    state.settings.answerStyle=$('#answerStyle').value;state.settings.rate=Number($('#speechRate').value)||0.82;
-    if(state.settings.source===state.settings.target){state.settings.target=state.settings.source==='ru'?'arz':'ru';$('#targetLanguage').value=state.settings.target;toast('Выберите два разных языка')}
-    const pairChanged=oldSource!==state.settings.source||oldTarget!==state.settings.target;
-    const displayChanged=oldStyle!==state.settings.answerStyle;
-    if((pairChanged||displayChanged)&&(session||matchSession)){if(session&&session.advanceTimer)clearTimeout(session.advanceTimer);session=null;matchSession=null;speechBatch++;if('speechSynthesis' in window)window.speechSynthesis.cancel();setPage('home');toast('Настройка изменилась. Откройте нужный раздел заново.')}
-    save();updateStats();if(pairChanged||displayChanged)render();
-  }
-  function openErrorMode(mode){const errors=compatibleErrors();if(!errors.length){toast('Для этой языковой пары ошибок пока нет');return}if(mode==='listen')startQuiz(shuffle(errors).slice(0,50),'Слушание ошибок','listen');else startQuiz(shuffle(errors).slice(0,50),'Quiz ошибок','quiz')}
-  function handleClick(event){
-    const target=event.target.closest('button,[data-repeat],[data-speak-id]');if(!target)return;
-    if(target.dataset.page){setPage(target.dataset.page);return}
-    if(target.dataset.open){setPage(target.dataset.open);return}
-    if(target.dataset.startQuiz!=null){const idx=Number(target.dataset.startQuiz);const pool=pairPool();startQuiz(makeDeck(pool,50,idx+1),'Quiz · вариант '+(idx+1),'quiz');return}
-    if(target.dataset.randomQuiz){startQuiz(shuffle(pairPool()).slice(0,50),'Случайные 50','quiz');return}
-    if(target.dataset.startDict!=null){const decks=makeDictionaryDecks();const idx=Number(target.dataset.startDict);startQuiz(decks[idx]||[],'Быстро · вариант '+(idx+1),'dict');return}
-    if(target.dataset.startPicture!=null){const decks=makeDictionaryDecks();const idx=Number(target.dataset.startPicture);state.settings.answerStyle='both';fillControls();save();startQuiz(decks[idx]||[],'Словарь с картинками · вариант '+(idx+1),'dict');return}
-    if(target.dataset.startListen){startQuiz(shuffle(pairPool()).slice(0,50),'Слушание','listen');return}
-    if(target.dataset.listenErrors){openErrorMode('listen');return}
-    if(target.dataset.startMatch){beginMatch(pairPool());return}
-    if(target.dataset.matchErrors){startMatchFromErrors();return}
-    if(target.dataset.answer!=null){handleAnswer(target.dataset.answer);return}
-    if(target.dataset.next){advanceSession();return}
-    if(target.dataset.repeat||target.id==='audioRepeat'){repeatCurrent();return}
-    if(target.dataset.matchLeft!=null){chooseMatchLeft(Number(target.dataset.matchLeft));return}
-    if(target.dataset.matchRight!=null){chooseMatchRight(Number(target.dataset.matchRight));return}
-    if(target.dataset.repeatMatch){renderSessionAndSpeakBatch();return}
-    if(target.dataset.errorMode){openErrorMode(target.dataset.errorMode);return}
-    if(target.dataset.repeatErrors){const errors=lastErrors.map(id=>itemById.get(id)).filter(Boolean);if(errors.length)startQuiz(shuffle(errors).slice(0,50),'Ошибки этого раунда','quiz');return}
-    if(target.dataset.speechTest){const sample=pairPool()[0];if(sample)speakCard(sample);return}
-    if(target.dataset.uiLanguage){state.settings.uiLang=target.dataset.uiLanguage;fillControls();render();save();return}
-    if(target.id==='themeToggle'){state.settings.theme=state.settings.theme==='dark'?'light':'dark';applyStaticUi();save();render();return}
-    if(target.hasAttribute('data-download-images')){downloadPairImages();return}
-    if(target.hasAttribute('data-edit-name')){$('#welcomeOverlay').classList.remove('hide');$('#userNameInput').value=state.userName||'';$('#userNameInput').focus();return}
-    if(target.dataset.speakId!=null){const item=itemById.get(Number(target.dataset.speakId));if(item){const lang=target.dataset.speakLang||'arz';speakText(audioTextFor(item,lang),lang)}return}
-    if(target.dataset.clearProgress){if(window.confirm(uiText('Удалить прогресс Duo V3 с этого устройства?'))){state=normalizeState({items:{},answered:0,correct:0});save();setPage('home');toast('Прогресс сброшен')}return}
-  }
-  function handleKeyboard(event){if(event.key==='Enter'&&event.target.matches('.question-box'))repeatCurrent()}
-  function setupPWA(){
-    if('serviceWorker' in navigator){navigator.serviceWorker.register('./service-worker.js').catch(()=>{})}
-    if('speechSynthesis' in window){voices=window.speechSynthesis.getVoices()||[];window.speechSynthesis.onvoiceschanged=()=>{voices=window.speechSynthesis.getVoices()||[]}}
-    setConnection();window.addEventListener('online',setConnection);window.addEventListener('offline',setConnection);
-  }
-  function boot(){
-    if(!DATA.length){$('#content').innerHTML='<div class="empty"><b>Не загрузились карточки</b>Проверьте, что рядом с index.html находится data.js.</div>';return}
-    fillControls();document.addEventListener('click',handleClick);document.addEventListener('keydown',handleKeyboard);
-    $('#welcomeForm').addEventListener('submit',event=>{event.preventDefault();const value=$('#userNameInput').value.trim();if(!value)return;state.userName=value;save();applyStaticUi();render()});
-    $('#sourceLanguage').addEventListener('change',handleSettingsChange);$('#targetLanguage').addEventListener('change',handleSettingsChange);$('#answerStyle').addEventListener('change',handleSettingsChange);$('#speechRate').addEventListener('input',handleSettingsChange);
-    setupPWA();setPage('home');
-  }
-  boot();
+  window.DUO_CONTENT_READY.then(boot).catch(error => {
+    const content = $('#content');
+    if (content) content.innerHTML = '<div class="empty"><b>' + (UI_COPY.en && UI_COPY.en.loadFailed || 'Vocabulary could not be loaded') +
+      '</b>' + esc(error && error.message ? error.message : 'Check the content folder and manifest.') + '</div>';
+  });
 })();
